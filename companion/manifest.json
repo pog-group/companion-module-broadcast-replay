@@ -1,0 +1,28 @@
+{
+	"$schema": "../node_modules/@companion-module/base/assets/manifest.schema.json",
+	"type": "connection",
+	"id": "broadcast-replay",
+	"name": "broadcast-replay",
+	"shortname": "replay",
+	"description": "Control Broadcast Replay: rewind, IN / OUT, clips, output, recording",
+	"version": "0.1.0",
+	"license": "MIT",
+	"repository": "git+https://github.com/bitfocus/companion-module-broadcast-replay.git",
+	"bugs": "https://github.com/bitfocus/companion-module-broadcast-replay/issues",
+	"maintainers": [
+		{
+			"name": "Spyke",
+			"email": "your-email@example.com"
+		}
+	],
+	"runtime": {
+		"type": "node26",
+		"api": "nodejs-ipc",
+		"apiVersion": "0.0.0",
+		"entrypoint": "../dist/main.js"
+	},
+	"legacyIds": [],
+	"manufacturer": "Broadcast Replay",
+	"products": ["Broadcast Replay"],
+	"keywords": ["replay", "instant replay", "slow motion", "broadcast", "clips"]
+}

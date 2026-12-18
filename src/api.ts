@@ -1,0 +1,188 @@
+/**
+ * The connection to Broadcast Replay: commands over HTTP, state pushed over
+ * a WebSocket (see docs/API.md in the app repository).
+ */
+
+export interface ReplayState {
+	timecode: string
+	rewind: { camera: number; live: boolean; playing: boolean; speed: number }
+	inOut: { in: number | null; out: number | null; inTimecode: string | null; outTimecode: string | null }
+	clip: {
+		id: string
+		name: string
+		playlist: string
+		index: number
+		count: number
+		camera: number
+		inTimecode: string
+		outTimecode: string
+		durationMs: number
+	} | null
+	targetPlaylist: string | null
+	output: {
+		mode: 'mirror' | 'playlist' | 'hold'
+		clip: number
+		clips: number
+		speed: number
+		paused: boolean
+		clipRemainingMs: number | null
+		playlistRemainingMs: number | null
+	} | null
+	recording: boolean
+	tally: { rewind: number; output: number }
+	outputs: { id: number; state: 'connecting' | 'live' | 'error'; error: string | null }[]
+}
+
+export type LinkStatus = 'connecting' | 'ok' | 'auth' | 'down'
+
+export interface ClientOptions {
+	host: string
+	port: number
+	token: string
+	onState: (state: ReplayState) => void
+	onStatus: (status: LinkStatus, message?: string) => void
+	log: (level: 'debug' | 'info' | 'warn' | 'error', message: string) => void
+}
+
+export interface CommandResult {
+	ok: boolean
+	error?: string
+	result?: unknown
+}
+
+const KEEPALIVE_MS = 4000
+/** No message at all (every keep-alive is answered) for this long = the link is dead. */
+const SILENCE_MS = 12000
+const BACKOFF_MS = [1000, 2000, 4000, 8000, 10000]
+
+export class ReplayClient {
+	#opts: ClientOptions
+	#stopped = false
+	#ws: WebSocket | undefined
+	#timer: NodeJS.Timeout | undefined
+	#keepalive: NodeJS.Timeout | undefined
+	#lastMessage = 0
+	#attempt = 0
+
+	constructor(opts: ClientOptions) {
+		this.#opts = opts
+	}
+
+	get #base(): string {
+		return `${this.#opts.host}:${this.#opts.port}`
+	}
+
+	start(): void {
+		this.#stopped = false
+		void this.#connect()
+	}
+
+	stop(): void {
+		this.#stopped = true
+		clearTimeout(this.#timer)
+		this.#closeSocket()
+	}
+
+	/** Run a command; never throws. */
+	async command(command: string, params: Record<string, unknown> = {}): Promise<CommandResult> {
+		try {
+			const res = await fetch(`http://${this.#base}/api/v1/command`, {
+				method: 'POST',
+				headers: { Authorization: `Bearer ${this.#opts.token}`, 'Content-Type': 'application/json' },
+				body: JSON.stringify({ command, ...params }),
+				signal: AbortSignal.timeout(4000),
+			})
+			const body = (await res.json().catch(() => ({}))) as CommandResult
+			if (res.status === 401) this.#opts.onStatus('auth', 'The token is wrong')
+			return res.ok ? body : { ok: false, error: body.error ?? `HTTP ${res.status}` }
+		} catch (e) {
+			return { ok: false, error: e instanceof Error ? e.message : String(e) }
+		}
+	}
+
+	#closeSocket(): void {
+		clearInterval(this.#keepalive)
+		const ws = this.#ws
+		this.#ws = undefined
+		if (ws) {
+			ws.onopen = ws.onclose = ws.onerror = ws.onmessage = null
+			try {
+				ws.close()
+			} catch {
+				// already closed
+			}
+		}
+	}
+
+	#retry(): void {
+		if (this.#stopped) return
+		this.#closeSocket()
+		const wait = BACKOFF_MS[Math.min(this.#attempt, BACKOFF_MS.length - 1)]
+		this.#attempt++
+		clearTimeout(this.#timer)
+		this.#timer = setTimeout(() => void this.#connect(), wait)
+	}
+
+	async #connect(): Promise<void> {
+		if (this.#stopped) return
+		this.#opts.onStatus('connecting')
+		// A plain request first: it tells a wrong token from an unreachable computer.
+		try {
+			const res = await fetch(`http://${this.#base}/api/v1/state`, {
+				headers: { Authorization: `Bearer ${this.#opts.token}` },
+				signal: AbortSignal.timeout(4000),
+			})
+			if (this.#stopped) return
+			if (res.status === 401) {
+				this.#opts.onStatus('auth', 'The token is wrong')
+				this.#attempt = BACKOFF_MS.length
+				return this.#retry()
+			}
+			if (!res.ok) throw new Error(`HTTP ${res.status}`)
+		} catch (e) {
+			if (this.#stopped) return
+			this.#opts.onStatus('down', e instanceof Error ? e.message : String(e))
+			return this.#retry()
+		}
+
+		const ws = new WebSocket(`ws://${this.#base}/api/v1/ws?token=${encodeURIComponent(this.#opts.token)}`)
+		this.#ws = ws
+		this.#lastMessage = Date.now()
+		ws.onopen = () => {
+			this.#attempt = 0
+			this.#lastMessage = Date.now()
+			this.#opts.onStatus('ok')
+			clearInterval(this.#keepalive)
+			this.#keepalive = setInterval(() => {
+				if (Date.now() - this.#lastMessage > SILENCE_MS) {
+					this.#opts.log('warn', 'No answer from Broadcast Replay, reconnecting')
+					this.#opts.onStatus('down', 'No answer')
+					return this.#retry()
+				}
+				// The server answers every message: this is the heartbeat.
+				try {
+					ws.send('{"type":"ping"}')
+				} catch {
+					this.#retry()
+				}
+			}, KEEPALIVE_MS)
+		}
+		ws.onmessage = (ev) => {
+			this.#lastMessage = Date.now()
+			try {
+				const msg = JSON.parse(String(ev.data)) as { type?: string }
+				if (msg.type === 'state') this.#opts.onState(msg as unknown as ReplayState)
+			} catch {
+				// not ours
+			}
+		}
+		ws.onclose = () => {
+			if (this.#ws !== ws) return
+			this.#opts.onStatus('down', 'Connection closed')
+			this.#retry()
+		}
+		ws.onerror = () => {
+			// onclose follows
+		}
+	}
+}
