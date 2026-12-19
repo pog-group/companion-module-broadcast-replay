@@ -26,7 +26,8 @@ export type ActionIds =
 	| 'createClip'
 	| 'adjustPoint'
 	| 'nudgePoint'
-	| 'selectClip'
+	| 'selectPrevClip'
+	| 'selectNextClip'
 	| 'clipLast'
 	| 'quickClip'
 	| 'markLive'
@@ -35,8 +36,8 @@ export type ActionIds =
 	| 'outputPlay'
 	| 'outputPause'
 	| 'outputStop'
-	| 'outputNext'
-	| 'outputPrev'
+	| 'nextClip'
+	| 'prevClip'
 	| 'startOutput'
 	| 'stopOutput'
 	| 'toggleOutput'
@@ -145,21 +146,15 @@ const DEFS: Record<ActionIds, Def> = {
 			},
 		],
 	},
-	selectClip: {
-		name: 'Select previous / next clip',
-		description: 'Cues the clip in the playlist and shows its IN in Rewind, ready to adjust.',
-		options: [
-			{
-				id: 'step',
-				type: 'dropdown',
-				label: 'Clip',
-				choices: [
-					{ id: -1, label: 'Previous' },
-					{ id: 1, label: 'Next' },
-				],
-				default: 1,
-			},
-		],
+	selectPrevClip: {
+		name: 'Clip list: select previous clip',
+		description:
+			'Cues the previous clip of the playlist and shows its IN in Rewind, ready to adjust. Not the same as Output: previous clip.',
+	},
+	selectNextClip: {
+		name: 'Clip list: select next clip',
+		description:
+			'Cues the next clip of the playlist and shows its IN in Rewind, ready to adjust. Not the same as Output: next clip.',
 	},
 	clipLast: {
 		name: 'Clip the last X milliseconds',
@@ -199,8 +194,8 @@ const DEFS: Record<ActionIds, Def> = {
 	outputPlay: { name: 'Output: play' },
 	outputPause: { name: 'Output: pause / resume' },
 	outputStop: { name: 'Output: stop (mirror Rewind)' },
-	outputNext: { name: 'Output: next clip' },
-	outputPrev: { name: 'Output: previous clip' },
+	nextClip: { name: 'Output: next clip' },
+	prevClip: { name: 'Output: previous clip' },
 	startOutput: { name: 'Start output (SRT / RTMP / UDP / file)', options: [output] },
 	stopOutput: { name: 'Stop output', options: [output] },
 	toggleOutput: { name: 'Start / stop output', options: [output] },

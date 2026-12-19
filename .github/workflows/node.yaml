@@ -50,6 +50,11 @@ jobs:
           yarn lint
         env:
           CI: true
+      - name: Run tests
+        run: |
+          yarn node --test test/
+        env:
+          CI: true
 
   # Uncomment this to enable running unit tests
   # test:

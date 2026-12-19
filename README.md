@@ -13,6 +13,7 @@ yarn            # install (Yarn 4, Node 26)
 yarn build      # compile to dist/
 yarn dev        # compile on change
 yarn lint
+yarn test        # build + node --test test/ (mock server)
 yarn package    # build a .tgz to import into Companion
 ```
 

@@ -2,6 +2,8 @@ import type {
 	CompanionButtonStyleProps,
 	CompanionPresetDefinitions,
 	CompanionPresetSection,
+	SomePresetActionEntry,
+	SomePresetSimpleFeedbackEntry,
 } from '@companion-module/base'
 import type ModuleInstance from './main.js'
 import type { ModuleSchema } from './main.js'
@@ -43,8 +45,11 @@ export function UpdatePresets(self: ModuleInstance): void {
 			type: 'simple',
 			name,
 			style,
-			steps: [{ down: [{ actionId, options } as never], up: [] }],
-			feedbacks: (opts.feedbacks ?? []).map((f) => ({ feedbackId: f.feedbackId, options: f.options })) as never,
+			steps: [{ down: [{ actionId, options } as SomePresetActionEntry<ModuleSchema>], up: [] }],
+			feedbacks: (opts.feedbacks ?? []).map((f) => ({
+				feedbackId: f.feedbackId,
+				options: f.options,
+			})) as SomePresetSimpleFeedbackEntry<ModuleSchema>[],
 		}
 		group.push(id)
 	}
@@ -149,17 +154,17 @@ export function UpdatePresets(self: ModuleInstance): void {
 	add(marks, 'clear_inout', 'Clear IN / OUT', 'CLEAR\\nIN/OUT', 'clearInOut')
 
 	const clipList: string[] = []
-	add(clipList, 'clip_prev', 'Select previous clip', '◀ CLIP', 'selectClip', { step: -1 })
+	add(clipList, 'clip_prev', 'Select previous clip', '◀ CLIP', 'selectPrevClip')
 	add(
 		clipList,
 		'clip_info',
 		'Selected clip',
 		`${v('clip_index')}/${v('clip_count')}\\n${v('clip_name')}`,
-		'selectClip',
-		{ step: 1 },
+		'selectNextClip',
+		{},
 		{ size: '14', feedbacks: [{ feedbackId: 'clipSelected', options: {} }] },
 	)
-	add(clipList, 'clip_next', 'Select next clip', 'CLIP ▶', 'selectClip', { step: 1 })
+	add(clipList, 'clip_next', 'Select next clip', 'CLIP ▶', 'selectNextClip')
 
 	const adjust: string[] = []
 	add(
@@ -261,8 +266,8 @@ export function UpdatePresets(self: ModuleInstance): void {
 		{ feedbacks: [{ feedbackId: 'outputPaused', options: {} }] },
 	)
 	add(outp, 'output_stop', 'Output: stop', 'STOP', 'outputStop')
-	add(outp, 'output_prev', 'Output: previous clip', '◀ PREV', 'outputPrev')
-	add(outp, 'output_next', 'Output: next clip', 'NEXT ▶', 'outputNext')
+	add(outp, 'output_prev', 'Output: previous clip', '◀ PREV', 'prevClip')
+	add(outp, 'output_next', 'Output: next clip', 'NEXT ▶', 'nextClip')
 
 	const outs: string[] = []
 	const outStartStop: string[] = []

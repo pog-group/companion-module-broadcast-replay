@@ -145,7 +145,11 @@ export class ReplayClient {
 			return this.#retry()
 		}
 
-		const ws = new WebSocket(`ws://${this.#base}/api/v1/ws?token=${encodeURIComponent(this.#opts.token)}`)
+		// Node's WebSocket (undici) accepts headers: the token stays out of the URL and the logs.
+		const ws = new (WebSocket as unknown as new (url: string, init: { headers: Record<string, string> }) => WebSocket)(
+			`ws://${this.#base}/api/v1/ws`,
+			{ headers: { Authorization: `Bearer ${this.#opts.token}` } },
+		)
 		this.#ws = ws
 		this.#lastMessage = Date.now()
 		ws.onopen = () => {

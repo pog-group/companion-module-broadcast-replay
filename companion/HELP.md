@@ -11,7 +11,7 @@ The status turns green when the link is up. A wrong token shows as an authentica
 
 ### Selecting a clip, adjusting and moving its points
 
-- **Select previous / next clip** cues a clip of the playlist and shows its IN in Rewind.
+- **Clip list: select previous / next clip** cues (not the same as **Output: previous / next clip**, which steps Output) a clip of the playlist and shows its IN in Rewind.
 - **Adjust IN / OUT** sets the selected clip's IN (or OUT) to where Rewind is now.
 - **Move IN / OUT** moves the selected clip's point by ± frames or milliseconds. Every press puts Rewind back on the point, so you can press again while playing. With the target "Auto", a pending IN / OUT (marked but not yet a clip) is moved instead when there is one.
 
