@@ -16,6 +16,7 @@ const state = (camera) => ({
 
 async function mock() {
 	const commands = []
+	const wsCommands = []
 	const sockets = new Set()
 	const server = http.createServer((req, res) => {
 		const authed = req.headers.authorization === `Bearer ${TOKEN}`
@@ -43,9 +44,26 @@ async function mock() {
 		if (req.headers.authorization !== `Bearer ${TOKEN}`) return socket.destroy()
 		wss.handleUpgrade(req, socket, head, (ws) => {
 			sockets.add(ws)
+			ws.send(JSON.stringify({ type: 'hello', code: 'CODE1' }))
 			ws.send(JSON.stringify(state(1)))
 			ws.on('message', (m) => {
-				if (JSON.parse(String(m)).type === 'ping') ws.send('{"type":"pong"}')
+				const msg = JSON.parse(String(m))
+				if (msg.type === 'ping') return ws.send('{"type":"pong"}')
+				// Commands over the socket must carry the session code.
+				if (msg.code !== 'CODE1') {
+					ws.send(JSON.stringify({ type: 'reply', id: msg.id, ok: false, status: 401, error: 'session expired' }))
+					return ws.close()
+				}
+				wsCommands.push(msg)
+				ws.send(
+					JSON.stringify({
+						type: 'reply',
+						id: msg.id,
+						ok: msg.command !== 'nope',
+						status: msg.command !== 'nope' ? 200 : 400,
+						error: msg.command === 'nope' ? 'unknown command' : undefined,
+					}),
+				)
 			})
 			ws.on('close', () => sockets.delete(ws))
 		})
@@ -54,6 +72,8 @@ async function mock() {
 	return {
 		port: server.address().port,
 		commands,
+		wsCommands,
+		sockets: () => [...sockets],
 		push: (s) => sockets.forEach((ws) => ws.send(JSON.stringify(s))),
 		close: () => {
 			sockets.forEach((ws) => ws.terminate())
@@ -91,11 +111,42 @@ test('connects, receives pushed state and runs commands', async () => {
 	await wait(() => statuses.includes('ok') && states.length > 0)
 	m.push(state(4))
 	await wait(() => states.at(-1).rewind.camera === 4)
-	assert.deepEqual(await c.command('nudgePoint', { point: 'in', amount: 10, unit: 'frames' }), { ok: true })
-	assert.deepEqual(m.commands.at(-1), { command: 'nudgePoint', point: 'in', amount: 10, unit: 'frames' })
+	const done = await c.command('nudgePoint', { point: 'in', amount: 10, unit: 'frames' })
+	assert.equal(done.ok, true)
+	// Sent over the WebSocket with the session code, not over HTTP.
+	assert.equal(m.commands.length, 0)
+	assert.equal(m.wsCommands.at(-1).code, 'CODE1')
+	assert.deepEqual(
+		{ ...m.wsCommands.at(-1), id: 0 },
+		{ point: 'in', amount: 10, unit: 'frames', command: 'nudgePoint', id: 0, code: 'CODE1' },
+	)
 	const bad = await c.command('nope')
 	assert.equal(bad.ok, false)
 	assert.equal(bad.error, 'unknown command')
+	c.stop()
+	m.close()
+})
+
+test('without a connection, commands go over HTTP with the token', async () => {
+	const m = await mock()
+	const { c } = client(m.port, TOKEN)
+	assert.equal((await c.command('live')).ok, true)
+	assert.equal(m.commands.at(-1).command, 'live')
+	m.close()
+})
+
+test('an ended session (401) makes the client connect again', async () => {
+	const m = await mock()
+	const { c, statuses } = client(m.port, TOKEN)
+	c.start()
+	await wait(() => statuses.includes('ok'))
+	const before = statuses.filter((s) => s === 'connecting').length
+	m.sockets().forEach((ws) => ws.send(JSON.stringify({ type: 'hello', code: 'OLD' })))
+	await new Promise((r) => setTimeout(r, 100))
+	const r = await c.command('live')
+	assert.equal(r.ok, false)
+	await wait(() => statuses.filter((s) => s === 'connecting').length > before)
+	await wait(() => statuses.at(-1) === 'ok')
 	c.stop()
 	m.close()
 })

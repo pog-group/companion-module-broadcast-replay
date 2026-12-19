@@ -63,6 +63,10 @@ export class ReplayClient {
 	#keepalive: NodeJS.Timeout | undefined
 	#lastMessage = 0
 	#attempt = 0
+	/** The session code from the app's `hello`: sent with every command. */
+	#code: string | undefined
+	#nextId = 1
+	#pending = new Map<number, (r: CommandResult) => void>()
 
 	constructor(opts: ClientOptions) {
 		this.#opts = opts
@@ -83,8 +87,36 @@ export class ReplayClient {
 		this.#closeSocket()
 	}
 
-	/** Run a command; never throws. */
+	/**
+	 * Run a command; never throws. Over the WebSocket with the session code
+	 * when it is up (the app then checks only that code), else over HTTP.
+	 */
 	async command(command: string, params: Record<string, unknown> = {}): Promise<CommandResult> {
+		const ws = this.#ws
+		if (ws && ws.readyState === WebSocket.OPEN && this.#code) {
+			const id = this.#nextId++
+			return new Promise<CommandResult>((resolve) => {
+				const timer = setTimeout(() => {
+					this.#pending.delete(id)
+					resolve({ ok: false, error: 'No answer from Broadcast Replay' })
+				}, 4000)
+				this.#pending.set(id, (r) => {
+					clearTimeout(timer)
+					resolve(r)
+				})
+				try {
+					ws.send(JSON.stringify({ ...params, command, id, code: this.#code }))
+				} catch (e) {
+					this.#pending.delete(id)
+					clearTimeout(timer)
+					resolve({ ok: false, error: e instanceof Error ? e.message : String(e) })
+				}
+			})
+		}
+		return this.#httpCommand(command, params)
+	}
+
+	async #httpCommand(command: string, params: Record<string, unknown>): Promise<CommandResult> {
 		try {
 			const res = await fetch(`http://${this.#base}/api/v1/command`, {
 				method: 'POST',
@@ -102,6 +134,9 @@ export class ReplayClient {
 
 	#closeSocket(): void {
 		clearInterval(this.#keepalive)
+		this.#code = undefined
+		for (const done of this.#pending.values()) done({ ok: false, error: 'Connection closed' })
+		this.#pending.clear()
 		const ws = this.#ws
 		this.#ws = undefined
 		if (ws) {
@@ -174,8 +209,16 @@ export class ReplayClient {
 		ws.onmessage = (ev) => {
 			this.#lastMessage = Date.now()
 			try {
-				const msg = JSON.parse(String(ev.data)) as { type?: string }
+				const msg = JSON.parse(String(ev.data)) as { type?: string; code?: string; id?: number; status?: number }
 				if (msg.type === 'state') this.#opts.onState(msg as unknown as ReplayState)
+				else if (msg.type === 'hello') this.#code = msg.code
+				else if (msg.type === 'reply' && typeof msg.id === 'number') {
+					const done = this.#pending.get(msg.id)
+					this.#pending.delete(msg.id)
+					done?.(msg as unknown as CommandResult)
+					// The app ended the session (new token…): connect again.
+					if (msg.status === 401) this.#retry()
+				}
 			} catch {
 				// not ours
 			}
