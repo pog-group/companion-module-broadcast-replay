@@ -18,6 +18,7 @@ export type VariablesSchema = {
 	clip_duration: string
 	target_playlist: string
 	output_mode: string
+	end_action: string
 	output_clip: string
 	output_clips: string
 	output_speed: string
@@ -46,6 +47,7 @@ export function UpdateVariableDefinitions(self: ModuleInstance): void {
 		clip_duration: { name: 'Selected clip: duration in seconds' },
 		target_playlist: { name: 'Playlist new clips go to' },
 		output_mode: { name: 'Output: mirror, playlist or hold' },
+		end_action: { name: 'Output: after the last clip, LOOP, HOLD or EXIT' },
 		output_clip: { name: 'Output: clip on air' },
 		output_clips: { name: 'Output: clips in the queue' },
 		output_speed: { name: 'Output: speed in percent' },
@@ -79,6 +81,7 @@ export function VariableValues(s: ReplayState): VariablesSchema {
 		clip_duration: s.clip ? seconds(s.clip.durationMs) : '',
 		target_playlist: s.targetPlaylist ?? '',
 		output_mode: s.output?.mode ?? 'mirror',
+		end_action: (s.endAction ?? 'exit').toUpperCase(),
 		output_clip: s.output && s.output.mode === 'playlist' ? String(s.output.clip) : '',
 		output_clips: s.output && s.output.mode === 'playlist' ? String(s.output.clips) : '',
 		output_speed: s.output ? String(Math.round(s.output.speed * 100)) : '',

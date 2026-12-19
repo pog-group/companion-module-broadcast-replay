@@ -11,6 +11,7 @@ export type FeedbacksSchema = {
 	hasOut: { type: 'boolean'; options: CompanionOptionValues }
 	clipSelected: { type: 'boolean'; options: CompanionOptionValues }
 	outputPlaying: { type: 'boolean'; options: CompanionOptionValues }
+	endAction: { type: 'boolean'; options: { action: string } }
 	outputPaused: { type: 'boolean'; options: CompanionOptionValues }
 	outputState: { type: 'boolean'; options: { output: number; state: string } }
 }
@@ -100,6 +101,25 @@ export function UpdateFeedbacks(self: ModuleInstance): void {
 			options: [],
 			defaultStyle: { bgcolor: AMBER, color: 0x000000 },
 			callback: () => self.state?.output?.mode === 'playlist' && self.state.output.paused,
+		},
+		endAction: {
+			type: 'boolean',
+			name: 'Output: end of playlist is (Loop / Hold / Exit)',
+			options: [
+				{
+					id: 'action',
+					type: 'dropdown',
+					label: 'After the last clip',
+					choices: [
+						{ id: 'loop', label: 'Loop' },
+						{ id: 'hold', label: 'Hold' },
+						{ id: 'exit', label: 'Exit' },
+					],
+					default: 'loop',
+				},
+			],
+			defaultStyle: { bgcolor: BLUE, color: 0xffffff },
+			callback: (f) => (self.state?.endAction ?? 'exit') === f.options.action,
 		},
 		outputState: {
 			type: 'boolean',

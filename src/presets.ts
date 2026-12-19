@@ -2,8 +2,7 @@ import type {
 	CompanionButtonStyleProps,
 	CompanionPresetDefinitions,
 	CompanionPresetSection,
-	SomePresetActionEntry,
-	SomePresetSimpleFeedbackEntry,
+	CompanionPresetFeedback,
 } from '@companion-module/base'
 import type ModuleInstance from './main.js'
 import type { ModuleSchema } from './main.js'
@@ -45,11 +44,11 @@ export function UpdatePresets(self: ModuleInstance): void {
 			type: 'simple',
 			name,
 			style,
-			steps: [{ down: [{ actionId, options } as SomePresetActionEntry<ModuleSchema>], up: [] }],
+			steps: [{ down: [{ actionId, options }], up: [] }],
 			feedbacks: (opts.feedbacks ?? []).map((f) => ({
 				feedbackId: f.feedbackId,
 				options: f.options,
-			})) as SomePresetSimpleFeedbackEntry<ModuleSchema>[],
+			})) as CompanionPresetFeedback<ModuleSchema['feedbacks']>[],
 		}
 		group.push(id)
 	}
@@ -66,32 +65,41 @@ export function UpdatePresets(self: ModuleInstance): void {
 	add(
 		transport,
 		'rewind_playpause',
-		'Rewind: play / pause',
+		'Replay: Play / Pause',
 		'PLAY\\nPAUSE',
-		'togglePlay',
-		{},
+		'replayTransport',
+		{ action: 'playPause' },
 		{ feedbacks: [{ feedbackId: 'rewindPlaying', options: {} }] },
 	)
 	add(
 		transport,
 		'rewind_live',
-		'Rewind: back to live',
+		'Replay: Back to Live',
 		'LIVE',
-		'live',
-		{},
+		'replayTransport',
+		{ action: 'live' },
 		{ bgcolor: 0x4a0d14, feedbacks: [{ feedbackId: 'rewindLive', options: {} }] },
 	)
-	add(transport, 'rewind_back_frame', 'Rewind: 1 frame back', '◀ 1f', 'step', { frames: -1 })
-	add(transport, 'rewind_fwd_frame', 'Rewind: 1 frame forward', '1f ▶', 'step', { frames: 1 })
-	add(transport, 'rewind_back_10s', 'Rewind: 10 s back', '◀◀ 10s', 'seek', { ms: -10_000 })
-	add(transport, 'rewind_fwd_10s', 'Rewind: 10 s forward', '10s ▶▶', 'seek', { ms: 10_000 })
+	add(transport, 'rewind_back_frame', 'Replay: 1 frame back', '◀ 1f', 'replayTransport', { action: 'step', amount: -1 })
+	add(transport, 'rewind_fwd_frame', 'Replay: 1 frame forward', '1f ▶', 'replayTransport', {
+		action: 'step',
+		amount: 1,
+	})
+	add(transport, 'rewind_back_10s', 'Replay: 10 s back', '◀◀ 10s', 'replayTransport', {
+		action: 'seek',
+		amount: -10_000,
+	})
+	add(transport, 'rewind_fwd_10s', 'Replay: 10 s forward', '10s ▶▶', 'replayTransport', {
+		action: 'seek',
+		amount: 10_000,
+	})
 	add(
 		transport,
 		'rewind_timecode',
 		'Rewind timecode',
 		`${v('timecode')}\\n${v('rewind_state')}`,
-		'togglePlay',
-		{},
+		'replayTransport',
+		{ action: 'playPause' },
 		{ size: '14' },
 	)
 
@@ -102,8 +110,8 @@ export function UpdatePresets(self: ModuleInstance): void {
 			`speed_${pct}`,
 			`Speed ${pct} %`,
 			`${pct}%`,
-			'speed',
-			{ percent: pct },
+			'replaySpeed',
+			{ mode: 'set', percent: pct },
 			{ feedbacks: [{ feedbackId: 'speed', options: { percent: pct } }] },
 		)
 	}
@@ -115,102 +123,113 @@ export function UpdatePresets(self: ModuleInstance): void {
 			`camera_${c}`,
 			`Select camera ${c}`,
 			`CAM\\n${c}`,
-			'selectCamera',
-			{ camera: c },
+			'replayCamera',
+			{ mode: 'select', camera: c },
 			{ feedbacks: [{ feedbackId: 'camera', options: { camera: c } }] },
 		)
 	}
-	add(cams, 'camera_prev', 'Previous camera', '◀ CAM', 'prevCamera')
-	add(cams, 'camera_next', 'Next camera', 'CAM ▶', 'nextCamera')
+	add(cams, 'camera_prev', 'Previous camera', '◀ CAM', 'replayCamera', { mode: 'prev' })
+	add(cams, 'camera_next', 'Next camera', 'CAM ▶', 'replayCamera', { mode: 'next' })
 	section('rewind', 'Rewind', [
 		{ id: 'transport', name: 'Transport', presets: transport },
 		{ id: 'speed', name: 'Speed', presets: speeds },
 		{ id: 'cameras', name: 'Cameras', presets: cams },
 	])
 
-	// ── IN / OUT, clips ──────────────────────────────────────────────────────
+	// ── Marks and events ─────────────────────────────────────────────────────
 	const marks: string[] = []
 	add(
 		marks,
 		'mark_in',
-		'Mark IN',
+		'Mark In',
 		`IN\\n${v('in_timecode')}`,
-		'markIn',
-		{},
+		'replayMark',
+		{ kind: 'in' },
 		{ size: '14', feedbacks: [{ feedbackId: 'hasIn', options: {} }] },
 	)
 	add(
 		marks,
 		'mark_out',
-		'Mark OUT',
+		'Mark Out',
 		`OUT\\n${v('out_timecode')}`,
-		'markOut',
-		{},
+		'replayMark',
+		{ kind: 'out' },
 		{ size: '14', feedbacks: [{ feedbackId: 'hasOut', options: {} }] },
 	)
-	add(marks, 'goto_in', 'Go to IN', 'GO TO\\nIN', 'gotoIn')
-	add(marks, 'goto_out', 'Go to OUT', 'GO TO\\nOUT', 'gotoOut')
-	add(marks, 'create_clip', 'Create clip', 'CLIP', 'createClip', {}, { bgcolor: 0x0b3d2a })
-	add(marks, 'clear_inout', 'Clear IN / OUT', 'CLEAR\\nIN/OUT', 'clearInOut')
+	add(marks, 'mark_cancel', 'Cancel marks', 'CANCEL\\nIN/OUT', 'replayMark', { kind: 'cancel' })
+	add(marks, 'mark_in_live', 'Mark In live', 'IN\\nLIVE', 'replayMark', { kind: 'inLive' })
+	for (const ms of [3000, 5000, 10_000]) {
+		const s = ms / 1000
+		add(marks, `mark_inout_${ms}`, `Mark In-Out ${s} s`, `IN-OUT\\n−${s}s`, 'replayMark', { kind: 'inOut', ms })
+		add(marks, `mark_inout_live_${ms}`, `Mark In-Out live ${s} s`, `IN-OUT\\nLIVE −${s}s`, 'replayMark', {
+			kind: 'inOutLive',
+			ms,
+		})
+		add(marks, `mark_inout_future_${ms}`, `Mark In-Out future ${s} s`, `IN-OUT\\n+${s}s`, 'replayMark', {
+			kind: 'inOutFuture',
+			ms,
+		})
+	}
+	add(marks, 'goto_in', 'Go to In', 'GO TO\\nIN', 'replayEvent', { action: 'gotoIn' })
+	add(marks, 'goto_out', 'Go to Out', 'GO TO\\nOUT', 'replayEvent', { action: 'gotoOut' })
+	add(marks, 'create_clip', 'Create event', 'EVENT', 'replayEvent', { action: 'createClip' }, { bgcolor: 0x0b3d2a })
 
 	const clipList: string[] = []
-	add(clipList, 'clip_prev', 'Select previous clip', '◀ CLIP', 'selectPrevClip')
+	add(clipList, 'clip_prev', 'Select previous event', '◀ EVENT', 'replaySelect', { direction: 'prev' })
 	add(
 		clipList,
 		'clip_info',
-		'Selected clip',
+		'Selected event',
 		`${v('clip_index')}/${v('clip_count')}\\n${v('clip_name')}`,
-		'selectNextClip',
-		{},
+		'replaySelect',
+		{ direction: 'next' },
 		{ size: '14', feedbacks: [{ feedbackId: 'clipSelected', options: {} }] },
 	)
-	add(clipList, 'clip_next', 'Select next clip', 'CLIP ▶', 'selectNextClip')
-
-	const adjust: string[] = []
+	add(clipList, 'clip_next', 'Select next event', 'EVENT ▶', 'replaySelect', { direction: 'next' })
 	add(
-		adjust,
+		clipList,
 		'adjust_in',
-		'Adjust: clip IN = now',
-		'ADJUST\\nIN',
-		'adjustPoint',
+		'Set event In here',
+		'SET IN\\nHERE',
+		'replayAdjust',
 		{ point: 'in' },
 		{ bgcolor: 0x4a3a00 },
 	)
 	add(
-		adjust,
+		clipList,
 		'adjust_out',
-		'Adjust: clip OUT = now',
-		'ADJUST\\nOUT',
-		'adjustPoint',
+		'Set event Out here',
+		'SET OUT\\nHERE',
+		'replayAdjust',
 		{ point: 'out' },
 		{ bgcolor: 0x4a3a00 },
 	)
 
 	const nudgeIn: string[] = []
 	const nudgeOut: string[] = []
-	for (const [point, list] of [
+	for (const [pt, list] of [
 		['in', nudgeIn],
 		['out', nudgeOut],
 	] as const) {
-		const P = point.toUpperCase()
-		for (const n of [-10, -5, -1, 1, 5, 10]) {
+		const P = pt.toUpperCase()
+		for (const [n, unit] of [
+			[-10, 'frames'],
+			[-5, 'frames'],
+			[-1, 'frames'],
+			[1, 'frames'],
+			[5, 'frames'],
+			[10, 'frames'],
+			[-100, 'ms'],
+			[100, 'ms'],
+		] as const) {
+			const suffix = unit === 'frames' ? 'f' : 'ms'
 			add(
 				list,
-				`nudge_${point}_${n}f`,
-				`Move ${P} ${n > 0 ? '+' : ''}${n} frames`,
-				`${P}\\n${n > 0 ? '+' : ''}${n}f`,
-				'nudgePoint',
-				{ point, amount: n, unit: 'frames', target: 'auto' },
-			)
-		}
-		for (const n of [-100, 100]) {
-			add(
-				list,
-				`nudge_${point}_${n}ms`,
-				`Move ${P} ${n > 0 ? '+' : ''}${n} ms`,
-				`${P}\\n${n > 0 ? '+' : ''}${n}ms`,
-				'nudgePoint',
-				{ point, amount: n, unit: 'ms', target: 'auto' },
+				`nudge_${pt}_${n}${suffix}`,
+				`Move ${P} ${n > 0 ? '+' : ''}${n} ${unit === 'frames' ? 'frames' : 'ms'}`,
+				`${P}\\n${n > 0 ? '+' : ''}${n}${suffix}`,
+				'replayMove',
+				{ point: pt, amount: n, unit, target: 'auto' },
 			)
 		}
 	}
@@ -222,8 +241,8 @@ export function UpdatePresets(self: ModuleInstance): void {
 			add(
 				quick,
 				`last_${from}_${ms}`,
-				`Clip the last ${ms / 1000} s of ${from === 'live' ? 'live' : 'the Rewind position'}`,
-				`CLIP ${label}\\n−${ms / 1000}s`,
+				`Event of the last ${ms / 1000} s of ${from === 'live' ? 'live' : 'the Rewind position'}`,
+				`EVENT ${label}\\n−${ms / 1000}s`,
 				'clipLast',
 				{ from, ms },
 				{ bgcolor: 0x0b3d2a },
@@ -231,73 +250,118 @@ export function UpdatePresets(self: ModuleInstance): void {
 		}
 	}
 	for (const n of [1, 2, 3]) {
-		add(quick, `quick_live_${n}`, `Quick clip live ${n}`, `QUICK\\nLIVE ${n}`, 'quickClip', { id: `quickLive${n}` })
-		add(quick, `quick_rewind_${n}`, `Quick clip rewind ${n}`, `QUICK\\nREW ${n}`, 'quickClip', {
+		add(quick, `quick_live_${n}`, `Quick event live ${n}`, `QUICK\\nLIVE ${n}`, 'quickClip', { id: `quickLive${n}` })
+		add(quick, `quick_rewind_${n}`, `Quick event rewind ${n}`, `QUICK\\nREW ${n}`, 'quickClip', {
 			id: `quickRewind${n}`,
 		})
 	}
-	section('clips', 'IN / OUT and clips', [
-		{ id: 'marks', name: 'IN / OUT', presets: marks },
-		{ id: 'clip_list', name: 'Clip list', presets: clipList },
-		{ id: 'adjust', name: 'Adjust the selected clip', presets: adjust },
-		{ id: 'nudge_in', name: 'Move IN', presets: nudgeIn },
-		{ id: 'nudge_out', name: 'Move OUT', presets: nudgeOut },
-		{ id: 'quick', name: 'Clip the last X', presets: quick },
+	section('clips', 'Marks and events', [
+		{ id: 'marks', name: 'Marks', presets: marks },
+		{ id: 'clip_list', name: 'Select and adjust events', presets: clipList },
+		{ id: 'nudge_in', name: 'Move In', presets: nudgeIn },
+		{ id: 'nudge_out', name: 'Move Out', presets: nudgeOut },
+		{ id: 'quick', name: 'Quick events', presets: quick },
 	])
 
-	// ── Output, outputs, REC ─────────────────────────────────────────────────
-	const outp: string[] = []
+	// ── Output, streams, REC ─────────────────────────────────────────────────
+	const play: string[] = []
+	const playing: Feedback = { feedbackId: 'outputPlaying', options: {} }
+	add(play, 'play_all', 'Play all events', 'PLAY\\nALL', 'outputPlayClips', { scope: 'all' }, { feedbacks: [playing] })
 	add(
-		outp,
-		'output_play',
-		'Output: play',
-		'PLAY',
-		'outputPlay',
-		{},
-		{ feedbacks: [{ feedbackId: 'outputPlaying', options: {} }] },
+		play,
+		'play_selected',
+		'Play the selected event only',
+		'PLAY\\nSELECTED',
+		'outputPlayClips',
+		{ scope: 'selected' },
+		{ feedbacks: [playing] },
 	)
 	add(
-		outp,
+		play,
+		'play_from_selected',
+		'Play from the selected event and below',
+		'PLAY FROM\\nSELECTED',
+		'outputPlayClips',
+		{ scope: 'fromSelected' },
+		{ feedbacks: [playing] },
+	)
+
+	const control: string[] = []
+	add(
+		control,
+		'output_play',
+		'Output: play / resume',
+		'PLAY',
+		'outputControl',
+		{ action: 'play' },
+		{ feedbacks: [playing] },
+	)
+	add(
+		control,
 		'output_pause',
 		'Output: pause / resume',
 		'PAUSE',
-		'outputPause',
-		{},
+		'outputControl',
+		{ action: 'pause' },
 		{ feedbacks: [{ feedbackId: 'outputPaused', options: {} }] },
 	)
-	add(outp, 'output_stop', 'Output: stop', 'STOP', 'outputStop')
-	add(outp, 'output_prev', 'Output: previous clip', '◀ PREV', 'prevClip')
-	add(outp, 'output_next', 'Output: next clip', 'NEXT ▶', 'nextClip')
+	add(
+		control,
+		'output_stop',
+		'Output: stop (quit playing)',
+		'STOP',
+		'outputControl',
+		{ action: 'stop' },
+		{ bgcolor: 0x4a0d14 },
+	)
+	add(control, 'output_prev', 'Output: previous event', '◀ PREV', 'outputControl', { action: 'prev' })
+	add(control, 'output_next', 'Output: next event', 'NEXT ▶', 'outputControl', { action: 'next' })
+	add(
+		control,
+		'output_info',
+		'Output: event on air',
+		`${v('output_clip')}/${v('output_clips')}\\n${v('output_clip_remaining')}s`,
+		'outputControl',
+		{ action: 'pause' },
+		{ size: '14', feedbacks: [playing] },
+	)
+
+	const exit: string[] = []
+	for (const [mode, label] of [
+		['loop', 'LOOP'],
+		['hold', 'HOLD'],
+		['exit', 'EXIT'],
+	] as const) {
+		add(
+			exit,
+			`exit_${mode}`,
+			`After the last event: ${mode}`,
+			`END:\\n${label}`,
+			'outputExit',
+			{ action: mode },
+			{ feedbacks: [{ feedbackId: 'endAction', options: { action: mode } }] },
+		)
+	}
+	add(
+		exit,
+		'exit_cycle',
+		'After the last event: cycle',
+		`END:\\n${v('end_action')}`,
+		'outputExit',
+		{ action: 'cycle' },
+		{ size: '14' },
+	)
 
 	const outs: string[] = []
-	const outStartStop: string[] = []
 	for (let n = 1; n <= 4; n++) {
 		add(
 			outs,
 			`output_${n}_toggle`,
-			`Start / stop output ${n}`,
+			`Start / stop stream ${n}`,
 			`OUT ${n}\\n${v(`output_${n}_state`)}`,
-			'toggleOutput',
-			{ output: n },
+			'outputStream',
+			{ output: n, mode: 'toggle' },
 			{ size: '14', feedbacks: [{ feedbackId: 'outputState', options: { output: n, state: 'live' } }] },
-		)
-		add(
-			outStartStop,
-			`output_${n}_start`,
-			`Start output ${n}`,
-			`START\\nOUT ${n}`,
-			'startOutput',
-			{ output: n },
-			{ bgcolor: 0x0b3d2a },
-		)
-		add(
-			outStartStop,
-			`output_${n}_stop`,
-			`Stop output ${n}`,
-			`STOP\\nOUT ${n}`,
-			'stopOutput',
-			{ output: n },
-			{ bgcolor: 0x4a0d14 },
 		)
 	}
 
@@ -307,16 +371,15 @@ export function UpdatePresets(self: ModuleInstance): void {
 		'rec_toggle',
 		'REC start / stop',
 		'REC',
-		'toggleRecording',
-		{},
+		'recording',
+		{ mode: 'toggle' },
 		{ feedbacks: [{ feedbackId: 'recording', options: {} }] },
 	)
-	add(rec, 'rec_start', 'REC start', 'REC\\nSTART', 'startRecording', {}, { bgcolor: 0x4a0d14 })
-	add(rec, 'rec_stop', 'REC stop', 'REC\\nSTOP', 'stopRecording')
 	section('output', 'Output and recording', [
-		{ id: 'output', name: 'Output', presets: outp },
-		{ id: 'outputs', name: 'Outputs (start / stop)', presets: outs },
-		{ id: 'outputs_ss', name: 'Outputs (separate start and stop)', presets: outStartStop },
+		{ id: 'play', name: 'Play events', presets: play },
+		{ id: 'control', name: 'Playback control', presets: control },
+		{ id: 'exit', name: 'End of playlist', presets: exit },
+		{ id: 'outputs', name: 'Streams', presets: outs },
 		{ id: 'rec', name: 'Recording', presets: rec },
 	])
 

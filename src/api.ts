@@ -28,6 +28,7 @@ export interface ReplayState {
 		clipRemainingMs: number | null
 		playlistRemainingMs: number | null
 	} | null
+	endAction?: 'loop' | 'hold' | 'exit'
 	recording: boolean
 	tally: { rewind: number; output: number }
 	outputs: { id: number; state: 'connecting' | 'live' | 'error'; error: string | null }[]

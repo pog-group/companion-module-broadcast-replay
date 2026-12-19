@@ -4,204 +4,440 @@ import type {
 	SomeCompanionActionInputField,
 } from '@companion-module/base'
 import type ModuleInstance from './main.js'
+import type { ReplayState } from './api.js'
 import { CAMERA_CHOICES, OUTPUT_CHOICES } from './feedbacks.js'
 
 type Options = CompanionOptionValues
 
+/**
+ * A few actions with a selector each (like vMix's "Replay" functions), not one
+ * action per API command.
+ */
 export type ActionIds =
-	| 'selectCamera'
-	| 'nextCamera'
-	| 'prevCamera'
-	| 'togglePlay'
-	| 'live'
-	| 'step'
-	| 'seek'
-	| 'speed'
-	| 'speedStep'
-	| 'markIn'
-	| 'markOut'
-	| 'clearInOut'
-	| 'gotoIn'
-	| 'gotoOut'
-	| 'createClip'
-	| 'adjustPoint'
-	| 'nudgePoint'
-	| 'selectPrevClip'
-	| 'selectNextClip'
+	| 'replayCamera'
+	| 'replayTransport'
+	| 'replaySpeed'
+	| 'replayMark'
+	| 'replayEvent'
+	| 'replaySelect'
+	| 'replayAdjust'
+	| 'replayMove'
 	| 'clipLast'
 	| 'quickClip'
-	| 'markLive'
-	| 'markHere'
-	| 'nextTargetPlaylist'
-	| 'outputPlay'
-	| 'outputPause'
-	| 'outputStop'
-	| 'nextClip'
-	| 'prevClip'
-	| 'startOutput'
-	| 'stopOutput'
-	| 'toggleOutput'
-	| 'startRecording'
-	| 'stopRecording'
-	| 'toggleRecording'
+	| 'outputPlayClips'
+	| 'outputControl'
+	| 'outputExit'
+	| 'outputStream'
+	| 'recording'
 
 export type ActionsSchema = Record<ActionIds, { options: Options }>
 
 type Field = SomeCompanionActionInputField
+type Choices = { id: string; label: string }[]
 
-const point: Field = {
-	id: 'point',
+const dropdown = (id: string, label: string, choices: Choices, def: string, visible?: string): Field => ({
+	id,
 	type: 'dropdown',
-	label: 'Point',
-	choices: [
-		{ id: 'in', label: 'IN' },
-		{ id: 'out', label: 'OUT' },
-	],
-	default: 'in',
-}
-const camera: Field = { id: 'camera', type: 'dropdown', label: 'Camera', choices: CAMERA_CHOICES, default: 1 }
-const output: Field = { id: 'output', type: 'dropdown', label: 'Output', choices: OUTPUT_CHOICES, default: 1 }
+	label,
+	choices,
+	default: def,
+	// The selector's value is read by the visibility expressions: it is never an expression itself.
+	disableAutoExpression: true,
+	...(visible ? { isVisibleExpression: visible } : {}),
+})
+const is = (field: string, ...values: string[]): string =>
+	values.map((v) => `$(options:${field}) == "${v}"`).join(' || ')
+
+const POINTS: Choices = [
+	{ id: 'in', label: 'In point' },
+	{ id: 'out', label: 'Out point' },
+]
+const point = dropdown('point', 'Point', POINTS, 'in')
+
+export const MARK_KINDS: Choices = [
+	{ id: 'in', label: 'Mark In' },
+	{ id: 'out', label: 'Mark Out' },
+	{ id: 'cancel', label: 'Cancel' },
+	{ id: 'inLive', label: 'Mark In live' },
+	{ id: 'inOut', label: 'Mark In-Out (+ duration)' },
+	{ id: 'inOutLive', label: 'Mark In-Out live (+ duration)' },
+	{ id: 'inOutFuture', label: 'Mark In-Out future (+ duration)' },
+]
+
+export const EXIT_MODES: Choices = [
+	{ id: 'loop', label: 'Loop' },
+	{ id: 'hold', label: 'Hold' },
+	{ id: 'exit', label: 'Exit' },
+]
 
 interface Def {
 	name: string
 	description?: string
 	options?: Field[]
-	/** The command in the app's API (docs/API.md); the action id when left out. */
-	command?: string
-	/** Options → the command's parameters (all options when left out). */
-	params?: (o: Options) => Record<string, unknown>
 }
 
-const DEFS: Record<ActionIds, Def> = {
-	selectCamera: { name: 'Rewind: select camera', options: [camera] },
-	nextCamera: { name: 'Rewind: next camera with a feed' },
-	prevCamera: { name: 'Rewind: previous camera with a feed' },
-	togglePlay: { name: 'Rewind: play / pause' },
-	live: { name: 'Rewind: back to live' },
-	step: {
-		name: 'Rewind: step frames',
-		description: 'Pauses and moves by frames (negative = back).',
+export const DEFS: Record<ActionIds, Def> = {
+	replayCamera: {
+		name: 'Replay: Select Camera',
 		options: [
-			{ id: 'frames', type: 'number', label: 'Frames (±)', min: -1000, max: 1000, default: 1, asInteger: true },
+			dropdown(
+				'mode',
+				'Camera',
+				[
+					{ id: 'select', label: 'Select a camera' },
+					{ id: 'next', label: 'Next camera with a feed' },
+					{ id: 'prev', label: 'Previous camera with a feed' },
+				],
+				'select',
+			),
+			{
+				id: 'camera',
+				type: 'dropdown',
+				label: 'Camera',
+				choices: CAMERA_CHOICES,
+				default: 1,
+				isVisibleExpression: is('mode', 'select'),
+			},
 		],
 	},
-	seek: {
-		name: 'Rewind: jump by time',
-		description: 'Pauses and moves by milliseconds (negative = back).',
+	replayTransport: {
+		name: 'Replay: Transport',
 		options: [
-			{ id: 'ms', type: 'number', label: 'Milliseconds (±)', min: -3_600_000, max: 3_600_000, default: -10_000 },
+			dropdown(
+				'action',
+				'Function',
+				[
+					{ id: 'playPause', label: 'Play / Pause' },
+					{ id: 'live', label: 'Back to Live' },
+					{ id: 'step', label: 'Step frames' },
+					{ id: 'seek', label: 'Jump milliseconds' },
+				],
+				'playPause',
+			),
+			{
+				id: 'amount',
+				type: 'number',
+				label: 'Amount (±)',
+				min: -3_600_000,
+				max: 3_600_000,
+				default: 1,
+				isVisibleExpression: is('action', 'step', 'seek'),
+				description: 'Frames or milliseconds, negative = back. Pauses Rewind.',
+			},
 		],
 	},
-	speed: {
-		name: 'Speed: set (percent)',
+	replaySpeed: {
+		name: 'Replay: Change Speed',
 		description: 'The T-bar: Output while a playlist plays, else Rewind. 100 = normal speed.',
-		options: [{ id: 'percent', type: 'number', label: 'Percent', min: 0, max: 200, default: 50 }],
+		options: [
+			dropdown(
+				'mode',
+				'Mode',
+				[
+					{ id: 'set', label: 'Set speed' },
+					{ id: 'step', label: 'Change by percent points' },
+				],
+				'set',
+			),
+			{
+				id: 'percent',
+				type: 'number',
+				label: 'Speed (0-200 %)',
+				min: 0,
+				max: 200,
+				default: 50,
+				isVisibleExpression: is('mode', 'set'),
+			},
+			{
+				id: 'delta',
+				type: 'number',
+				label: 'Change (± %)',
+				min: -200,
+				max: 200,
+				default: 5,
+				isVisibleExpression: is('mode', 'step'),
+			},
+		],
 	},
-	speedStep: {
-		name: 'Speed: change by percent points',
-		options: [{ id: 'percent', type: 'number', label: 'Percent (±)', min: -200, max: 200, default: 5 }],
-	},
-	markIn: { name: 'Mark IN' },
-	markOut: {
-		name: 'Mark OUT',
-		description: 'With an IN set, the clip is made at once when Settings › Playback says so.',
-	},
-	clearInOut: { name: 'Clear pending IN / OUT' },
-	gotoIn: { name: 'Go to IN' },
-	gotoOut: { name: 'Go to OUT' },
-	createClip: { name: 'Create clip from IN / OUT' },
-	adjustPoint: {
-		name: 'Adjust selected clip: IN / OUT = where Rewind is now',
+	replayMark: {
+		name: 'Replay: Mark Functions',
 		description:
-			'Select a clip first (Select previous / next clip). Sets its IN or OUT to the picture Rewind shows now.',
+			'In-Out marks the duration before the Rewind position; In-Out live the last duration of live; In-Out future starts at the Rewind position and ends the duration later. The clip is made when Settings › Playback says so.',
+		options: [
+			dropdown('kind', 'Function', MARK_KINDS, 'in'),
+			{
+				id: 'ms',
+				type: 'number',
+				label: 'Duration (milliseconds)',
+				min: 40,
+				max: 3_600_000,
+				default: 5000,
+				asInteger: true,
+				isVisibleExpression: is('kind', 'inOut', 'inOutLive', 'inOutFuture'),
+			},
+		],
+	},
+	replayEvent: {
+		name: 'Replay: Event Functions',
+		options: [
+			dropdown(
+				'action',
+				'Function',
+				[
+					{ id: 'createClip', label: 'Create event from In / Out' },
+					{ id: 'gotoIn', label: 'Go to In' },
+					{ id: 'gotoOut', label: 'Go to Out' },
+					{ id: 'markLive', label: 'Custom mark on live' },
+					{ id: 'markHere', label: 'Custom mark at Rewind position' },
+					{ id: 'nextTargetPlaylist', label: 'Next target playlist' },
+				],
+				'createClip',
+			),
+		],
+	},
+	replaySelect: {
+		name: 'Replay: Select Event',
+		description:
+			'Cues the previous / next clip of the playlist and shows its IN in Rewind, ready to adjust. Not the same as Output: Next / Previous.',
+		options: [
+			dropdown(
+				'direction',
+				'Event',
+				[
+					{ id: 'prev', label: 'Previous event' },
+					{ id: 'next', label: 'Next event' },
+				],
+				'next',
+			),
+		],
+	},
+	replayAdjust: {
+		name: 'Replay: Set Selected Event In/Out here',
+		description: 'Sets the selected clip’s In or Out to the picture Rewind shows now.',
 		options: [point],
 	},
-	nudgePoint: {
-		name: 'Move IN / OUT by frames or milliseconds',
+	replayMove: {
+		name: 'Replay: Move Selected Event In/Out',
 		description:
-			'Moves the selected clip’s IN or OUT earlier (negative) or later (positive), then Rewind goes to the new point, every press. With "auto", a pending IN / OUT is moved instead when one is set.',
+			'Moves the selected clip’s In or Out earlier (negative) or later (positive), then Rewind goes to the new point, every press.',
 		options: [
-			point,
-			{ id: 'amount', type: 'number', label: 'Amount (±)', min: -100_000, max: 100_000, default: 10 },
-			{
-				id: 'unit',
-				type: 'dropdown',
-				label: 'Unit',
-				choices: [
+			dropdown(
+				'point',
+				'Function',
+				[
+					{ id: 'in', label: 'Move In Point' },
+					{ id: 'out', label: 'Move Out Point' },
+				],
+				'in',
+			),
+			{ id: 'amount', type: 'number', label: 'Value (±)', min: -100_000, max: 100_000, default: 10 },
+			dropdown(
+				'unit',
+				'Unit',
+				[
 					{ id: 'frames', label: 'Frames' },
 					{ id: 'ms', label: 'Milliseconds' },
 				],
-				default: 'frames',
-			},
-			{
-				id: 'target',
-				type: 'dropdown',
-				label: 'Moves',
-				choices: [
-					{ id: 'auto', label: 'Auto: pending point, else selected clip' },
-					{ id: 'clip', label: 'The selected clip' },
-					{ id: 'points', label: 'The pending IN / OUT' },
+				'frames',
+			),
+			dropdown(
+				'target',
+				'Moves',
+				[
+					{ id: 'clip', label: 'The selected event' },
+					{ id: 'auto', label: 'Pending In / Out if set, else the selected event' },
+					{ id: 'points', label: 'The pending In / Out' },
 				],
-				default: 'auto',
-			},
+				'clip',
+			),
 		],
 	},
-	selectPrevClip: {
-		name: 'Clip list: select previous clip',
-		description:
-			'Cues the previous clip of the playlist and shows its IN in Rewind, ready to adjust. Not the same as Output: previous clip.',
-	},
-	selectNextClip: {
-		name: 'Clip list: select next clip',
-		description:
-			'Cues the next clip of the playlist and shows its IN in Rewind, ready to adjust. Not the same as Output: next clip.',
-	},
 	clipLast: {
-		name: 'Clip the last X milliseconds',
+		name: 'Replay: Quick Event (last X milliseconds)',
 		description: 'Of live now, or ending where Rewind is. The clip goes into the target playlist.',
 		options: [
-			{
-				id: 'from',
-				type: 'dropdown',
-				label: 'From',
-				choices: [
+			dropdown(
+				'from',
+				'From',
+				[
 					{ id: 'live', label: 'Live' },
 					{ id: 'position', label: 'Current Rewind position' },
 				],
-				default: 'live',
-			},
+				'live',
+			),
 			{ id: 'ms', type: 'number', label: 'Milliseconds', min: 40, max: 3_600_000, default: 5000, asInteger: true },
 		],
 	},
 	quickClip: {
-		name: 'Quick clip (Settings › Playback)',
+		name: 'Replay: Quick Event (Settings › Playback)',
 		options: [
-			{
-				id: 'id',
-				type: 'dropdown',
-				label: 'Quick clip',
-				choices: [1, 2, 3].flatMap((n) => [
+			dropdown(
+				'id',
+				'Quick clip',
+				[1, 2, 3].flatMap((n) => [
 					{ id: `quickLive${n}`, label: `Live ${n}` },
 					{ id: `quickRewind${n}`, label: `Rewind ${n}` },
 				]),
-				default: 'quickLive1',
-			},
+				'quickLive1',
+			),
 		],
 	},
-	markLive: { name: 'Custom mark on the live feed' },
-	markHere: { name: 'Custom mark at the Rewind position' },
-	nextTargetPlaylist: { name: 'Next target playlist' },
-	outputPlay: { name: 'Output: play' },
-	outputPause: { name: 'Output: pause / resume' },
-	outputStop: { name: 'Output: stop (mirror Rewind)' },
-	nextClip: { name: 'Output: next clip' },
-	prevClip: { name: 'Output: previous clip' },
-	startOutput: { name: 'Start output (SRT / RTMP / UDP / file)', options: [output] },
-	stopOutput: { name: 'Stop output', options: [output] },
-	toggleOutput: { name: 'Start / stop output', options: [output] },
-	startRecording: { name: 'REC: start' },
-	stopRecording: { name: 'REC: stop' },
-	toggleRecording: { name: 'REC: start / stop' },
+	outputPlayClips: {
+		name: 'Output: Play Events',
+		description: 'Starts Output on the playlist. Select an event first with Replay: Select Event.',
+		options: [
+			dropdown(
+				'scope',
+				'Play',
+				[
+					{ id: 'all', label: 'All (every playlist)' },
+					{ id: 'selected', label: 'Selected event only' },
+					{ id: 'fromSelected', label: 'From the selected event and below' },
+				],
+				'all',
+			),
+		],
+	},
+	outputControl: {
+		name: 'Output: Playback Control',
+		description: 'Stop returns Output to mirroring Rewind (quits playing).',
+		options: [
+			dropdown(
+				'action',
+				'Function',
+				[
+					{ id: 'play', label: 'Play (start or resume)' },
+					{ id: 'pause', label: 'Pause / Resume' },
+					{ id: 'stop', label: 'Stop (quit playing)' },
+					{ id: 'next', label: 'Next event' },
+					{ id: 'prev', label: 'Previous event' },
+				],
+				'pause',
+			),
+		],
+	},
+	outputExit: {
+		name: 'Output: End of Playlist',
+		description: 'What Output does after the last clip.',
+		options: [
+			dropdown(
+				'action',
+				'After the last clip',
+				[...EXIT_MODES, { id: 'cycle', label: 'Cycle Loop → Hold → Exit' }],
+				'exit',
+			),
+		],
+	},
+	outputStream: {
+		name: 'Output: Start / Stop Stream (SRT / RTMP / UDP / file)',
+		options: [
+			{ id: 'output', type: 'dropdown', label: 'Output', choices: OUTPUT_CHOICES, default: 1 },
+			dropdown(
+				'mode',
+				'Function',
+				[
+					{ id: 'toggle', label: 'Start / Stop' },
+					{ id: 'start', label: 'Start' },
+					{ id: 'stop', label: 'Stop' },
+				],
+				'toggle',
+			),
+		],
+	},
+	recording: {
+		name: 'Recording',
+		options: [
+			dropdown(
+				'mode',
+				'Function',
+				[
+					{ id: 'toggle', label: 'Start / Stop' },
+					{ id: 'start', label: 'Start' },
+					{ id: 'stop', label: 'Stop' },
+				],
+				'toggle',
+			),
+		],
+	},
+}
+
+/** An option value as text. */
+const str = (v: unknown): string => (typeof v === 'string' || typeof v === 'number' ? String(v) : '')
+
+export interface ApiCall {
+	command: string
+	params: Record<string, unknown>
+}
+
+const CONTROL_COMMANDS: Record<string, string> = {
+	play: 'outputPlay',
+	pause: 'outputPause',
+	stop: 'outputStop',
+	next: 'nextClip',
+	prev: 'prevClip',
+}
+
+const onOff = (mode: unknown, on: boolean, start: string, stop: string): string =>
+	mode === 'start' ? start : mode === 'stop' ? stop : on ? stop : start
+
+/** An action and its options → the API command (docs/API.md) to send. */
+export function apiCall(id: ActionIds, o: Options, state: ReplayState | undefined): ApiCall {
+	const call = (command: string, params: Record<string, unknown> = {}): ApiCall => ({ command, params })
+	switch (id) {
+		case 'replayCamera':
+			return o.mode === 'next'
+				? call('nextCamera')
+				: o.mode === 'prev'
+					? call('prevCamera')
+					: call('selectCamera', { camera: o.camera })
+		case 'replayTransport':
+			return o.action === 'step'
+				? call('step', { frames: o.amount })
+				: o.action === 'seek'
+					? call('seek', { ms: o.amount })
+					: call(o.action === 'live' ? 'live' : 'togglePlay')
+		case 'replaySpeed':
+			return o.mode === 'step' ? call('speedStep', { percent: o.delta }) : call('speed', { percent: o.percent })
+		case 'replayMark':
+			switch (o.kind) {
+				case 'in':
+					return call('markIn')
+				case 'out':
+					return call('markOut')
+				case 'cancel':
+					return call('clearInOut')
+				default:
+					return call('markRange', { kind: o.kind, ms: o.ms })
+			}
+		case 'replayEvent':
+			return call(str(o.action))
+		case 'replaySelect':
+			return call(o.direction === 'prev' ? 'selectPrevClip' : 'selectNextClip')
+		case 'replayAdjust':
+			return call('adjustPoint', { point: o.point })
+		case 'replayMove':
+			return call('nudgePoint', { point: o.point, amount: o.amount, unit: o.unit, target: o.target })
+		case 'clipLast':
+			return call('clipLast', { from: o.from, ms: o.ms })
+		case 'quickClip':
+			return call('quickClip', { id: o.id })
+		case 'outputPlayClips':
+			return call('playClips', { scope: o.scope })
+		case 'outputControl':
+			return call(CONTROL_COMMANDS[str(o.action)] ?? 'outputPause')
+		case 'outputExit': {
+			if (o.action !== 'cycle') return call('setEndAction', { action: o.action })
+			const order = EXIT_MODES.map((m) => m.id)
+			const next = order[(order.indexOf(state?.endAction ?? 'exit') + 1) % order.length]
+			return call('setEndAction', { action: next })
+		}
+		case 'outputStream': {
+			const on = state?.outputs.some((x) => x.id === Number(o.output)) ?? false
+			return call(onOff(o.mode, on, 'startOutput', 'stopOutput'), { output: o.output })
+		}
+		case 'recording':
+			return call(onOff(o.mode, state?.recording === true, 'startRecording', 'stopRecording'))
+	}
 }
 
 export function UpdateActions(self: ModuleInstance): void {
@@ -212,13 +448,8 @@ export function UpdateActions(self: ModuleInstance): void {
 			description: def.description,
 			options: def.options ?? [],
 			callback: async (event) => {
-				let command = def.command ?? id
-				if (id === 'toggleRecording') command = self.state?.recording ? 'stopRecording' : 'startRecording'
-				if (id === 'toggleOutput') {
-					const on = self.state?.outputs.some((o) => o.id === Number(event.options.output))
-					command = on ? 'stopOutput' : 'startOutput'
-				}
-				const result = await self.client?.command(command, def.params ? def.params(event.options) : event.options)
+				const { command, params } = apiCall(id, event.options, self.state)
+				const result = await self.client?.command(command, params)
 				if (!result) self.log('warn', `${def.name}: not connected`)
 				else if (!result.ok) self.log('warn', `${def.name}: ${result.error ?? 'refused'}`)
 			},
