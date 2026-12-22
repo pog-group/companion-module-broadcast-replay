@@ -7,7 +7,9 @@ jobs:
   check:
     name: Check module
 
-    if: ${{ !contains(github.repository, 'companion-module-template-') }}
+    # Bitfocus' shared check can only read public repositories: it starts by itself once
+    # this one is public. Until then Node CI builds, lints and tests the module.
+    if: ${{ !github.event.repository.private && !contains(github.repository, 'companion-module-template-') }}
 
     permissions:
       packages: read
