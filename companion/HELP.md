@@ -2,14 +2,14 @@
 
 Controls Broadcast Replay (channels A and B, Rewind, IN / OUT, clips, playlists, outputs and recording) from Companion.
 
-This version needs Broadcast Replay **0.13.0 or newer** (the connection says so when it is older).
+This version needs Broadcast Replay **0.13.0 or newer** (the connection says so when it is older) and Companion **5.1 or newer**.
 
 ### Connecting
 
 1. In Broadcast Replay open **Settings › API**, switch the API on, and note the port (default `7420`) and the token.
-2. Here, enter the IP address of that computer (`127.0.0.1` when Companion runs on the same one), the port and the token.
+2. Here, enter the IP address or name of that computer (`127.0.0.1` when Companion runs on the same one), the port and the token.
 
-The status turns green when the link is up. A wrong token shows as an authentication failure. Commands go over HTTP; the state (timecode, IN / OUT, selected clip, outputs, REC…) is pushed over a WebSocket, so buttons and variables follow what happens in the app within a fraction of a second. The full API is described in Broadcast Replay under **Settings › API documentation**.
+The status turns green when the link is up. A wrong token shows as an authentication failure. Commands and the state (timecode, IN / OUT, selected clip, outputs, REC…) share one WebSocket, so buttons and variables follow what happens in the app within a fraction of a second. While the link is down, feedbacks are off and variables are empty. The full API is described in Broadcast Replay under **Settings › API documentation**.
 
 ### Channels A and B
 
@@ -33,7 +33,7 @@ Each action has a selector, in the style of vMix's Replay functions:
 - **Playlist: End of Playlist**: Loop, Hold, Exit, or cycle through them (the feedback and the `end_action` variable show the current one).
 - **Output: Start / Stop Stream** and **Recording**.
 
-Buttons made with the 0.1.x actions are converted to these automatically.
+Buttons made with the 0.1.x actions are converted to these automatically. Preset buttons made before 0.4.0 do not light up: drag them from the presets again.
 
 ### Presets
 

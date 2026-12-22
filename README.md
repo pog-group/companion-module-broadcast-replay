@@ -9,15 +9,17 @@ repository (or Settings › API documentation in the app) for the API it uses.
 ## Develop
 
 ```
-yarn            # install (Yarn 4, Node 26)
+yarn            # install (Node 26, Yarn 4 through `corepack enable`)
 yarn build      # compile to dist/
 yarn dev        # compile on change
 yarn lint
-yarn test        # build + node --test test/ (mock server)
+yarn test       # build + node --test test/ (mock server)
 yarn package    # build a .tgz to import into Companion
 ```
 
-Structure: `src/api.ts` (HTTP commands, WebSocket state, reconnect), `actions.ts` (one table, one action per API
-command), `feedbacks.ts`, `variables.ts`, `presets.ts`, `main.ts`.
+Structure: `src/api.ts` (the WebSocket for state and commands, HTTP without it, reconnect), `actions.ts` (one table: a few
+actions with a selector, turned into API commands), `feedbacks.ts`, `variables.ts`, `presets.ts`, `upgrades.ts` (buttons
+made with older versions), `main.ts`.
 
-The module needs the app's API: HTTP `POST /api/v1/command`, WebSocket `/api/v1/ws?token=…`.
+The module needs Companion 5.1 or newer (module API 2.2) and the app's API: WebSocket `/api/v1/ws`, HTTP
+`GET /api/v1/state` and `POST /api/v1/command`, each with the token in the `Authorization` header.
