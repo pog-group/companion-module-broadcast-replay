@@ -118,10 +118,12 @@ export class ReplayClient {
 	/**
 	 * Run a command; never throws. Over the WebSocket with the session code
 	 * when it is up (the app then checks only that code), else over HTTP.
+	 * A command with an `id` of its own (quickClip) always goes over HTTP: in
+	 * a WebSocket message `id` is the message's number.
 	 */
 	async command(command: string, params: Record<string, unknown> = {}): Promise<CommandResult> {
 		const ws = this.#ws
-		if (ws && ws.readyState === WebSocket.OPEN && this.#code) {
+		if (ws && ws.readyState === WebSocket.OPEN && this.#code && !('id' in params)) {
 			const id = this.#nextId++
 			return new Promise<CommandResult>((resolve) => {
 				const timer = setTimeout(() => {

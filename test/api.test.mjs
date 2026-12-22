@@ -122,6 +122,9 @@ test('connects, receives pushed state and runs commands', async () => {
 		{ ...m.wsCommands.at(-1), id: 0 },
 		{ point: 'in', amount: 10, unit: 'frames', command: 'nudgePoint', id: 0, code: 'CODE1' },
 	)
+	// A command with an id of its own keeps it (the WebSocket's `id` is the message's number).
+	assert.equal((await c.command('quickClip', { id: 'quickLive1' })).ok, true)
+	assert.deepEqual(m.commands, [{ command: 'quickClip', id: 'quickLive1' }])
 	const bad = await c.command('nope')
 	assert.equal(bad.ok, false)
 	assert.equal(bad.error, 'unknown command')
