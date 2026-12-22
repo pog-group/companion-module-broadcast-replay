@@ -3,9 +3,15 @@
  * a WebSocket (see docs/API.md in the app repository).
  */
 
-export interface ReplayState {
+export type Channel = 'A' | 'B'
+
+/** Channel A or B (docs/API.md, State › Channel). */
+export interface ChannelState {
 	timecode: string
-	rewind: { camera: number; live: boolean; playing: boolean; speed: number }
+	camera: number
+	live: boolean
+	playing: boolean
+	speed: number
 	inOut: { in: number | null; out: number | null; inTimecode: string | null; outTimecode: string | null }
 	clip: {
 		id: string
@@ -19,8 +25,9 @@ export interface ReplayState {
 		durationMs: number
 	} | null
 	targetPlaylist: string | null
-	output: {
-		mode: 'mirror' | 'playlist' | 'hold'
+	/** While a playlist is on the channel. */
+	playlist: {
+		mode: 'playlist' | 'hold'
 		clip: number
 		clips: number
 		speed: number
@@ -28,13 +35,33 @@ export interface ReplayState {
 		clipRemainingMs: number | null
 		playlistRemainingMs: number | null
 	} | null
-	endAction?: 'loop' | 'hold' | 'exit'
-	recording: boolean
-	tally: { rewind: number; output: number }
-	outputs: { id: number; state: 'connecting' | 'live' | 'error'; error: string | null }[]
+	endAction: 'loop' | 'hold' | 'exit'
+	tally: number
 }
 
-export type LinkStatus = 'connecting' | 'ok' | 'auth' | 'down'
+export interface ReplayState {
+	/** What the operator controls: both as one, or one. */
+	mode: 'AB' | Channel
+	selected: Channel
+	a: ChannelState
+	b: ChannelState
+	recording: boolean
+	outputs: { id: number; state: 'connecting' | 'live' | 'error'; error: string | null; source: Channel }[]
+	outputSources: Channel[]
+}
+
+/** A channel's state: `A`, `B`, or the controlled one (anything else). */
+export function channelOf(s: ReplayState, channel?: unknown): ChannelState {
+	return (channel === 'A' || channel === 'B' ? channel : s.selected) === 'B' ? s.b : s.a
+}
+
+/** Before 0.13.0 the app had no channels. */
+const hasChannels = (s: unknown): s is ReplayState =>
+	typeof s === 'object' && s !== null && 'a' in s && 'b' in s && 'selected' in s
+
+export const TOO_OLD = 'Broadcast Replay 0.13.0 or newer is needed'
+
+export type LinkStatus = 'connecting' | 'ok' | 'auth' | 'down' | 'old'
 
 export interface ClientOptions {
 	host: string
@@ -175,6 +202,13 @@ export class ReplayClient {
 				return this.#retry()
 			}
 			if (!res.ok) throw new Error(`HTTP ${res.status}`)
+			if (!hasChannels(await res.json())) {
+				if (this.#stopped) return
+				this.#opts.onStatus('old', TOO_OLD)
+				this.#attempt = BACKOFF_MS.length
+				return this.#retry()
+			}
+			if (this.#stopped) return
 		} catch (e) {
 			if (this.#stopped) return
 			this.#opts.onStatus('down', e instanceof Error ? e.message : String(e))
@@ -211,8 +245,9 @@ export class ReplayClient {
 			this.#lastMessage = Date.now()
 			try {
 				const msg = JSON.parse(String(ev.data)) as { type?: string; code?: string; id?: number; status?: number }
-				if (msg.type === 'state') this.#opts.onState(msg as unknown as ReplayState)
-				else if (msg.type === 'hello') this.#code = msg.code
+				if (msg.type === 'state') {
+					if (hasChannels(msg)) this.#opts.onState(msg)
+				} else if (msg.type === 'hello') this.#code = msg.code
 				else if (msg.type === 'reply' && typeof msg.id === 'number') {
 					const done = this.#pending.get(msg.id)
 					this.#pending.delete(msg.id)
