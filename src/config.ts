@@ -1,4 +1,4 @@
-import { Regex, type SomeCompanionConfigField } from '@companion-module/base'
+import type { SomeCompanionConfigField } from '@companion-module/base'
 
 export type ModuleConfig = {
 	host: string
@@ -22,10 +22,10 @@ export function GetConfigFields(): SomeCompanionConfigField[] {
 		{
 			type: 'textinput',
 			id: 'host',
-			label: 'IP address',
+			label: 'IP address or computer name',
 			width: 8,
 			default: '127.0.0.1',
-			regex: Regex.IP,
+			minLength: 1,
 		},
 		{
 			type: 'number',

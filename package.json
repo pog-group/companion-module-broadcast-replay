@@ -1,6 +1,6 @@
 {
 	"name": "companion-module-broadcast-replay",
-	"version": "0.3.0",
+	"version": "0.4.0",
 	"main": "dist/main.js",
 	"type": "module",
 	"scripts": {
@@ -18,19 +18,19 @@
 	"license": "MIT",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/bitfocus/companion-module-broadcast-replay.git"
+		"url": "git+https://github.com/pog-group/companion-module-broadcast-replay.git"
 	},
 	"engines": {
-		"node": "^22.4",
+		"node": "^26",
 		"yarn": "^4"
 	},
 	"dependencies": {
-		"@companion-module/base": "~2.0.4"
+		"@companion-module/base": "~2.2.2"
 	},
 	"devDependencies": {
-		"@companion-module/tools": "^3.1.1",
-		"@types/node": "^22",
-		"@types/ws": "^8",
+		"@companion-module/tools": "^3.2.2",
+		"@types/node": "^26.6.4",
+		"@types/ws": "^8.18.2",
 		"eslint": "^10.12.0",
 		"husky": "^9.1.7",
 		"lint-staged": "^17.6.0",
@@ -38,7 +38,7 @@
 		"rimraf": "^6.1.3",
 		"typescript": "~6.0.3",
 		"typescript-eslint": "^8.71.0",
-		"ws": "^8"
+		"ws": "^8.23.4"
 	},
 	"prettier": "@companion-module/tools/.prettierrc.json",
 	"lint-staged": {
