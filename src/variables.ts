@@ -44,6 +44,10 @@ const NAMES = Object.keys(CHANNEL_VARIABLES) as ChannelVariable[]
 const OUTPUTS: OutputNumber[] = [1, 2, 3, 4]
 
 export function UpdateVariableDefinitions(self: ModuleInstance): void {
+	self.setVariableDefinitions(definitions())
+}
+
+function definitions(): Record<keyof VariablesSchema, { name: string }> {
 	const defs = {
 		mode: { name: 'What is controlled: A|B, A or B' },
 		recording: { name: 'REC: on or off' },
@@ -57,7 +61,7 @@ export function UpdateVariableDefinitions(self: ModuleInstance): void {
 		defs[`output_${n}_state`] = { name: `Output ${n}: off, connecting, live or error` }
 		defs[`output_${n}_source`] = { name: `Output ${n}: the channel it sends, A or B` }
 	}
-	self.setVariableDefinitions(defs)
+	return defs
 }
 
 const seconds = (ms: number | null | undefined): string => (ms == null ? '' : (Math.max(0, ms) / 1000).toFixed(1))
@@ -91,7 +95,9 @@ function channelValues(c: ChannelState): Record<ChannelVariable, string> {
 	}
 }
 
-export function VariableValues(s: ReplayState): VariablesSchema {
+/** Every variable; all empty without a connection, so that nothing old is shown as current. */
+export function VariableValues(s: ReplayState | undefined): VariablesSchema {
+	if (!s) return Object.fromEntries(Object.keys(definitions()).map((k) => [k, ''])) as VariablesSchema
 	const [a, b] = [channelValues(s.a), channelValues(s.b)]
 	const values = {
 		...channelValues(channelOf(s)),

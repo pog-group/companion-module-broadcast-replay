@@ -1,5 +1,6 @@
 import type {
 	CompanionMigrationAction,
+	CompanionMigrationOptionValues,
 	CompanionStaticUpgradeProps,
 	CompanionStaticUpgradeResult,
 	CompanionStaticUpgradeScript,
@@ -8,6 +9,15 @@ import type {
 import type { ModuleConfig } from './config.js'
 
 type Mapped = { actionId: string; options: Record<string, unknown> }
+
+/** Companion keeps each option as a value or an expression: plain values are wrapped, the others kept. */
+const wrap = (options: Record<string, unknown>): CompanionMigrationOptionValues =>
+	Object.fromEntries(
+		Object.entries(options)
+			.filter(([, v]) => v !== undefined)
+			.map(([k, v]) => [k, isWrapped(v) ? v : { isExpression: false, value: v }]),
+	) as CompanionMigrationOptionValues
+const isWrapped = (v: unknown): boolean => typeof v === 'object' && v !== null && 'isExpression' in v
 
 /** 0.1.x: one action per API command → a few actions with a selector. */
 const OLD_ACTIONS: Record<string, (o: CompanionMigrationAction['options']) => Mapped> = {
@@ -60,9 +70,18 @@ export const UpgradeScripts: CompanionStaticUpgradeScript<ModuleConfig>[] = [
 			if (!map) continue
 			const { actionId, options } = map(action.options)
 			action.actionId = actionId
-			action.options = options as CompanionMigrationAction['options']
+			action.options = wrap(options)
 			updatedActions.push(action)
 		}
+		return { updatedConfig: null, updatedActions, updatedFeedbacks: [] }
+	},
+	/** 0.2.0 and 0.3.0 converted those buttons without wrapping the options: they had lost their function. */
+	function repairConvertedOptions(
+		_context: CompanionUpgradeContext<ModuleConfig>,
+		props: CompanionStaticUpgradeProps<ModuleConfig, undefined>,
+	): CompanionStaticUpgradeResult<ModuleConfig, undefined> {
+		const updatedActions = props.actions.filter((a) => Object.values(a.options).some((v) => !isWrapped(v)))
+		for (const action of updatedActions) action.options = wrap(action.options)
 		return { updatedConfig: null, updatedActions, updatedFeedbacks: [] }
 	},
 ]

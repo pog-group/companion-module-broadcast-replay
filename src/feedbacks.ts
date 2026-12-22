@@ -1,4 +1,8 @@
-import type { CompanionInputFieldDropdown, CompanionOptionValues } from '@companion-module/base'
+import type {
+	CompanionFeedbackDefinitions,
+	CompanionInputFieldDropdown,
+	CompanionOptionValues,
+} from '@companion-module/base'
 import type ModuleInstance from './main.js'
 import { channelOf, type ChannelState } from './api.js'
 
@@ -46,9 +50,14 @@ const channel: { id: 'channel' } & Omit<CompanionInputFieldDropdown, 'id'> = {
 }
 
 export function UpdateFeedbacks(self: ModuleInstance): void {
+	self.setFeedbackDefinitions(FeedbackDefinitions(self))
+}
+
+/** Without a connection every feedback is off: nothing is known then. */
+export function FeedbackDefinitions(self: ModuleInstance): CompanionFeedbackDefinitions<FeedbacksSchema> {
 	/** The channel a feedback looks at (the controlled one when none is set). */
 	const on = (o: { channel?: unknown }): ChannelState | undefined => self.state && channelOf(self.state, o.channel)
-	self.setFeedbackDefinitions({
+	return {
 		recording: {
 			type: 'boolean',
 			name: 'REC is on',
@@ -178,7 +187,7 @@ export function UpdateFeedbacks(self: ModuleInstance): void {
 				channel,
 			],
 			defaultStyle: { bgcolor: BLUE, color: 0xffffff },
-			callback: (f) => (on(f.options)?.endAction ?? 'exit') === f.options.action,
+			callback: (f) => on(f.options)?.endAction === f.options.action,
 		},
 		outputState: {
 			type: 'boolean',
@@ -200,9 +209,10 @@ export function UpdateFeedbacks(self: ModuleInstance): void {
 			],
 			defaultStyle: { bgcolor: GREEN, color: 0xffffff },
 			callback: (f) => {
-				const o = self.state?.outputs.find((x) => x.id === Number(f.options.output))
+				if (!self.state) return false
+				const o = self.state.outputs.find((x) => x.id === Number(f.options.output))
 				return (o?.state ?? 'off') === f.options.state
 			},
 		},
-	})
+	}
 }

@@ -413,6 +413,9 @@ export const DEFS: Record<ActionIds, Def> = {
 	},
 }
 
+/** A number, also when an expression gave it as text; nothing stays nothing (the app's default). */
+const num = (v: unknown): number | undefined => (v === undefined || v === '' ? undefined : Number(v))
+
 /** An option value as text. */
 const str = (v: unknown): string => (typeof v === 'string' || typeof v === 'number' ? String(v) : '')
 
@@ -451,15 +454,17 @@ function commandOf(id: ActionIds, o: Options, state: ReplayState | undefined): A
 				? call('nextCamera')
 				: o.mode === 'prev'
 					? call('prevCamera')
-					: call('selectCamera', { camera: o.camera })
+					: call('selectCamera', { camera: num(o.camera) })
 		case 'replayTransport':
 			return o.action === 'step'
-				? call('step', { frames: o.amount })
+				? call('step', { frames: num(o.amount) })
 				: o.action === 'seek'
-					? call('seek', { ms: o.amount })
+					? call('seek', { ms: num(o.amount) })
 					: call(o.action === 'live' ? 'live' : 'togglePlay')
 		case 'replaySpeed':
-			return o.mode === 'step' ? call('speedStep', { percent: o.delta }) : call('speed', { percent: o.percent })
+			return o.mode === 'step'
+				? call('speedStep', { percent: num(o.delta) })
+				: call('speed', { percent: num(o.percent) })
 		case 'replayMark':
 			switch (o.kind) {
 				case 'in':
@@ -469,7 +474,7 @@ function commandOf(id: ActionIds, o: Options, state: ReplayState | undefined): A
 				case 'cancel':
 					return call('clearInOut')
 				default:
-					return call('markRange', { kind: o.kind, ms: o.ms })
+					return call('markRange', { kind: o.kind, ms: num(o.ms) })
 			}
 		case 'replayEvent':
 			return call(str(o.action))
@@ -478,9 +483,9 @@ function commandOf(id: ActionIds, o: Options, state: ReplayState | undefined): A
 		case 'replayAdjust':
 			return call('adjustPoint', { point: o.point })
 		case 'replayMove':
-			return call('nudgePoint', { point: o.point, amount: o.amount, unit: o.unit, target: o.target })
+			return call('nudgePoint', { point: o.point, amount: num(o.amount), unit: o.unit, target: o.target })
 		case 'clipLast':
-			return call('clipLast', { from: o.from, ms: o.ms })
+			return call('clipLast', { from: o.from, ms: num(o.ms) })
 		case 'quickClip':
 			return call('quickClip', { id: o.id })
 		case 'outputPlayClips':
@@ -499,12 +504,12 @@ function commandOf(id: ActionIds, o: Options, state: ReplayState | undefined): A
 		}
 		case 'outputStream': {
 			const on = state?.outputs.some((x) => x.id === Number(o.output)) ?? false
-			return call(onOff(o.mode, on, 'startOutput', 'stopOutput'), { output: o.output })
+			return call(onOff(o.mode, on, 'startOutput', 'stopOutput'), { output: num(o.output) })
 		}
 		case 'outputSource': {
 			const now = state?.outputSources[Number(o.output) - 1] ?? 'A'
 			return call('setOutputSource', {
-				output: o.output,
+				output: num(o.output),
 				source: o.source === 'toggle' ? (now === 'A' ? 'B' : 'A') : o.source,
 			})
 		}
@@ -513,13 +518,19 @@ function commandOf(id: ActionIds, o: Options, state: ReplayState | undefined): A
 	}
 }
 
+/** The option fields of an action, the Channel selector included. */
+export const optionsOf = (id: ActionIds): Field[] => [
+	...(DEFS[id].options ?? []),
+	...(DEFS[id].channel ? [CHANNEL] : []),
+]
+
 export function UpdateActions(self: ModuleInstance): void {
 	const defs = {} as CompanionActionDefinitions<ActionsSchema>
 	for (const [id, def] of Object.entries(DEFS) as [ActionIds, Def][]) {
 		defs[id] = {
 			name: def.name,
 			description: def.description,
-			options: [...(def.options ?? []), ...(def.channel ? [CHANNEL] : [])],
+			options: optionsOf(id),
 			callback: async (event) => {
 				const { command, params } = apiCall(id, event.options, self.state)
 				const result = await self.client?.command(command, params)

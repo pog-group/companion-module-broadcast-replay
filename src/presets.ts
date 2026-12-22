@@ -3,23 +3,31 @@ import type {
 	CompanionPresetDefinitions,
 	CompanionPresetSection,
 	CompanionPresetFeedback,
+	SomeCompanionActionInputField,
+	SomeCompanionFeedbackInputField,
 } from '@companion-module/base'
 import type ModuleInstance from './main.js'
 import type { ModuleSchema } from './main.js'
-import type { ActionIds } from './actions.js'
+import { optionsOf, type ActionIds } from './actions.js'
+import { FeedbackDefinitions, type FeedbacksSchema } from './feedbacks.js'
 
 type Presets = CompanionPresetDefinitions<ModuleSchema>
-type Feedback = {
-	feedbackId: keyof ModuleSchema['feedbacks']
-	options: Record<string, string | number | boolean>
-	style?: undefined
-}
+type Options = Record<string, string | number | boolean>
+type Feedback = { feedbackId: keyof FeedbacksSchema; options: Options }
+type Field = SomeCompanionActionInputField | SomeCompanionFeedbackInputField
+
+/** Every option of an action or feedback: the given ones, the others at their default. */
+const complete = (fields: Field[], given: Options): Options => ({
+	...(Object.fromEntries(fields.flatMap((f) => ('default' in f ? [[f.id, f.default]] : []))) as Options),
+	...given,
+})
 
 const WHITE = 0xffffff
 const DARK = 0x202428
 
 export function UpdatePresets(self: ModuleInstance): void {
 	const v = (name: string): string => `$(${self.label}:${name})`
+	const feedbacks = FeedbackDefinitions(self)
 	const presets: Presets = {}
 	const sections: CompanionPresetSection<ModuleSchema>[] = []
 
@@ -30,7 +38,7 @@ export function UpdatePresets(self: ModuleInstance): void {
 		name: string,
 		text: string,
 		actionId: ActionIds,
-		options: Record<string, string | number | boolean> = {},
+		options: Options = {},
 		opts: { color?: number; bgcolor?: number; feedbacks?: Feedback[]; size?: CompanionButtonStyleProps['size'] } = {},
 	): void => {
 		const style: CompanionButtonStyleProps = {
@@ -44,11 +52,13 @@ export function UpdatePresets(self: ModuleInstance): void {
 			type: 'simple',
 			name,
 			style,
-			steps: [{ down: [{ actionId, options }], up: [] }],
-			feedbacks: (opts.feedbacks ?? []).map((f) => ({
-				feedbackId: f.feedbackId,
-				options: f.options,
-			})) as CompanionPresetFeedback<ModuleSchema['feedbacks']>[],
+			steps: [{ down: [{ actionId, options: complete(optionsOf(actionId), options) }], up: [] }],
+			feedbacks: (opts.feedbacks ?? []).map(({ feedbackId, options }) => {
+				const def = feedbacks[feedbackId]
+				if (!def) throw new Error(`Unknown feedback ${feedbackId}`)
+				// Companion does not fall back to the feedback's default style: without one the button never lights up.
+				return { feedbackId, options: complete(def.options, options), style: def.defaultStyle }
+			}) as CompanionPresetFeedback<FeedbacksSchema>[],
 		}
 		group.push(id)
 	}

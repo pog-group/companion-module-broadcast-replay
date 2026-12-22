@@ -64,12 +64,12 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 
 	connect(): void {
 		this.client?.stop()
-		this.state = undefined
-		this.#lastValues = {}
-		const { host, port } = this.config
+		this.setState(undefined)
+		const { port } = this.config
+		const host = this.config.host?.trim()
 		const token = this.secrets?.token ?? ''
 		if (!host || !port || !token) {
-			this.updateStatus(InstanceStatus.BadConfig, 'Enter the IP address, port and API token')
+			this.updateStatus(InstanceStatus.BadConfig, 'Enter the address, port and API token')
 			this.client = undefined
 			return
 		}
@@ -87,24 +87,23 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 						this.updateStatus(InstanceStatus.Connecting)
 						break
 					case 'auth':
-						this.state = undefined
 						this.updateStatus(InstanceStatus.AuthenticationFailure, message)
-						this.checkAllFeedbacks()
+						this.setState(undefined)
 						break
 					case 'old':
 					case 'down':
-						this.state = undefined
 						this.updateStatus(InstanceStatus.ConnectionFailure, message)
-						this.checkAllFeedbacks()
+						this.setState(undefined)
 						break
 				}
 			},
-			onState: (state) => this.onState(state),
+			onState: (state) => this.setState(state),
 		})
 		this.client.start()
 	}
 
-	private onState(state: ReplayState): void {
+	/** What the buttons and variables show; undefined = not connected. */
+	private setState(state: ReplayState | undefined): void {
 		this.state = state
 		const values = VariableValues(state)
 		const changed: Partial<VariablesSchema> = {}

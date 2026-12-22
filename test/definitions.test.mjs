@@ -55,13 +55,15 @@ test('every preset points at an existing action and feedback, with known options
 			for (const a of step.down) {
 				const def = actions[a.actionId]
 				assert.ok(def, `${id}: unknown action ${a.actionId}`)
-				for (const k of Object.keys(a.options))
-					assert.ok(
-						def.options.some((o) => o.id === k),
-						`${id}: ${a.actionId} has no option ${k}`,
-					)
+				assert.deepEqual(Object.keys(a.options).sort(), def.options.map((o) => o.id).sort(), `${id}: ${a.actionId}`)
 			}
-		for (const f of p.feedbacks) assert.ok(feedbacks[f.feedbackId], `${id}: unknown feedback ${f.feedbackId}`)
+		for (const f of p.feedbacks) {
+			const def = feedbacks[f.feedbackId]
+			assert.ok(def, `${id}: unknown feedback ${f.feedbackId}`)
+			assert.deepEqual(Object.keys(f.options).sort(), def.options.map((o) => o.id).sort(), `${id}: ${f.feedbackId}`)
+			// Companion applies only the style in the preset, never the feedback's default one.
+			assert.ok(f.style?.bgcolor !== undefined, `${id}: ${f.feedbackId} would not light up`)
+		}
 	}
 	const listed = structure.flatMap((s) => s.definitions.flatMap((d) => d.presets))
 	assert.deepEqual([...listed].sort(), Object.keys(presets).sort(), 'every preset is in a group, none twice')
@@ -137,6 +139,9 @@ test('actions turn into the app’s API commands (docs/API.md)', () => {
 	assert.equal(call('recording', { mode: 'toggle' }, replay({ recording: false })).command, 'startRecording')
 })
 
+/** Options as Companion keeps them. */
+const wrapped = (o) => Object.fromEntries(Object.entries(o).map(([k, value]) => [k, { isExpression: false, value }]))
+
 test('old action ids are upgraded to the new ones', () => {
 	const props = {
 		config: null,
@@ -147,9 +152,9 @@ test('old action ids are upgraded to the new ones', () => {
 				id: 'a',
 				controlId: 'c',
 				actionId: 'nudgePoint',
-				options: { point: 'in', amount: 3, unit: 'ms', target: 'auto' },
+				options: wrapped({ point: 'in', amount: 3, unit: 'ms', target: 'auto' }),
 			},
-			{ id: 'b', controlId: 'c', actionId: 'toggleOutput', options: { output: 3 } },
+			{ id: 'b', controlId: 'c', actionId: 'toggleOutput', options: wrapped({ output: 3 }) },
 			{ id: 'c', controlId: 'c', actionId: 'replayMark', options: {} },
 		],
 	}
@@ -157,10 +162,39 @@ test('old action ids are upgraded to the new ones', () => {
 	assert.deepEqual(
 		r.updatedActions.map((a) => [a.actionId, a.options]),
 		[
-			['replayMove', { point: 'in', amount: 3, unit: 'ms', target: 'auto' }],
-			['outputStream', { output: 3, mode: 'toggle' }],
+			['replayMove', wrapped({ point: 'in', amount: 3, unit: 'ms', target: 'auto' })],
+			['outputStream', wrapped({ output: 3, mode: 'toggle' })],
 		],
 	)
+})
+
+test('buttons converted by 0.2.0 and 0.3.0 are repaired, the others left alone', () => {
+	const expression = { isExpression: true, value: '$(replay:camera)' }
+	const props = {
+		config: null,
+		secrets: null,
+		feedbacks: [],
+		actions: [
+			{
+				id: 'a',
+				controlId: 'c',
+				actionId: 'replayCamera',
+				options: { mode: 'select', camera: expression },
+			},
+			{ id: 'b', controlId: 'c', actionId: 'replayMark', options: wrapped({ kind: 'in' }) },
+		],
+	}
+	const r = UpgradeScripts[1]({ currentConfig: {} }, props)
+	assert.deepEqual(
+		r.updatedActions.map((a) => [a.id, a.options]),
+		[['a', { ...wrapped({ mode: 'select' }), camera: expression }]],
+	)
+})
+
+test('numbers that an expression gives as text reach the app as numbers', () => {
+	assert.deepEqual(apiCall('replayCamera', { mode: 'select', camera: '4' }).params, { camera: 4 })
+	assert.deepEqual(apiCall('outputSource', { output: '2', source: 'A' }).params, { output: 2, source: 'A' })
+	assert.equal(apiCall('replayMark', { kind: 'inOut' }).params.ms, undefined)
 })
 
 test('the channel of an action goes to the app only when one is chosen', () => {
@@ -195,9 +229,14 @@ test('feedbacks look at the chosen channel, else the controlled one', () => {
 		[is('outputSource', { output: 2, source: 'B' }), is('outputSource', { output: 1, source: 'B' })],
 		[true, false],
 	)
-	// Not connected: nothing is lit, nothing fails.
+	// Not connected: nothing is lit, whatever a button looks for.
 	const off = capture(undefined).feedbacks
-	for (const f of Object.values(off)) f.callback({ options: { action: 'loop', state: 'live' } })
+	for (const [id, f] of Object.entries(off)) {
+		const options = Object.fromEntries(f.options.map((o) => [o.id, o.default]))
+		assert.equal(f.callback({ options }), false, id)
+	}
+	assert.equal(off.endAction.callback({ options: { action: 'exit', channel: 'selected' } }), false)
+	assert.equal(off.outputState.callback({ options: { output: 1, state: 'off' } }), false)
 })
 
 test('variables: the controlled channel, and each channel by name', () => {
@@ -207,6 +246,12 @@ test('variables: the controlled channel, and each channel by name', () => {
 		['B', '3', '1', '3', '50', '100', 'B'],
 	)
 	assert.equal(VariableValues(replay({ mode: 'AB' })).mode, 'A|B')
+})
+
+test('without a connection every variable is empty, none keeps an old value', () => {
+	const none = VariableValues(undefined)
+	assert.deepEqual(Object.keys(none).sort(), Object.keys(VariableValues(replay())).sort())
+	assert.ok(Object.values(none).every((v) => v === ''))
 })
 
 test('variables are built from a state, with no clip and no playlist', () => {
