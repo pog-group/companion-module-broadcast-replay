@@ -90,7 +90,7 @@ export default class ModuleInstance extends InstanceBase<ModuleSchema> {
 						this.updateStatus(InstanceStatus.AuthenticationFailure, message)
 						this.setState(undefined)
 						break
-					case 'old':
+					case 'version':
 					case 'down':
 						this.updateStatus(InstanceStatus.ConnectionFailure, message)
 						this.setState(undefined)

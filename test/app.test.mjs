@@ -6,7 +6,14 @@ import { DEFS, apiCall, optionsOf } from '../dist/actions.js'
 import { VariableValues } from '../dist/variables.js'
 
 const json = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
-const { commands, state } = json('./app.json')
+const { app, commands, state } = json('./app.json')
+
+test('the module has the number of the app it is for, everywhere', () => {
+	assert.equal(json('../package.json').version, app)
+	assert.equal(json('../companion/manifest.json').version, app)
+	const help = readFileSync(new URL('../companion/HELP.md', import.meta.url), 'utf8')
+	assert.ok(help.includes(`This is the module for Broadcast Replay **${app}**`), 'companion/HELP.md')
+})
 
 /** Every combination of an action's selectors. */
 function* combinations(id) {

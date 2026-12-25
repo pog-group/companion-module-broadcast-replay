@@ -8,11 +8,10 @@ import { ReplayClient } from '../dist/api.js'
 const TOKEN = 'rpl_test'
 const state = (camera) => ({
 	type: 'state',
-	mode: 'AB',
-	selected: 'A',
-	a: { timecode: '10:00:00:00', camera, live: true, playing: false, speed: 1 },
-	b: { timecode: '10:00:00:00', camera, live: true, playing: false, speed: 1 },
+	timecode: '10:00:00:00',
+	rewind: { camera, live: true, playing: false, speed: 1 },
 	recording: false,
+	tally: { rewind: camera, output: camera },
 	outputs: [],
 })
 
@@ -112,7 +111,7 @@ test('connects, receives pushed state and runs commands', async () => {
 	c.start()
 	await wait(() => statuses.includes('ok') && states.length > 0)
 	m.push(state(4))
-	await wait(() => states.at(-1).a.camera === 4)
+	await wait(() => states.at(-1).rewind.camera === 4)
 	const done = await c.command('nudgePoint', { point: 'in', amount: 10, unit: 'frames' })
 	assert.equal(done.ok, true)
 	// Sent over the WebSocket with the session code, not over HTTP.
@@ -186,17 +185,17 @@ test('an unreachable server is reported as down and connects when it comes up', 
 	revived.close()
 })
 
-test('an app without channels (before 0.13.0) is reported, not used', async () => {
-	const old = http.createServer((req, res) => {
+test('an app with channels (from 0.13.0 on) is reported, not used', async () => {
+	const newer = http.createServer((req, res) => {
 		res.writeHead(200, { 'Content-Type': 'application/json' })
-		res.end(JSON.stringify({ timecode: '10:00:00:00', rewind: { camera: 1 } }))
+		res.end(JSON.stringify({ mode: 'AB', selected: 'A', a: { camera: 1 }, b: { camera: 1 } }))
 	})
-	await new Promise((r) => old.listen(0, '127.0.0.1', r))
-	const { c, states, statuses } = client(old.address().port, TOKEN)
+	await new Promise((r) => newer.listen(0, '127.0.0.1', r))
+	const { c, states, statuses } = client(newer.address().port, TOKEN)
 	c.start()
-	await wait(() => statuses.includes('old'))
+	await wait(() => statuses.includes('version'))
 	assert.ok(!statuses.includes('ok'))
 	assert.equal(states.length, 0)
 	c.stop()
-	old.close()
+	newer.close()
 })

@@ -70,92 +70,6 @@ export function UpdatePresets(self: ModuleInstance): void {
 		})
 	}
 
-	// ── Channels ─────────────────────────────────────────────────────────────
-	const modes: string[] = []
-	for (const [mode, label] of [
-		['AB', 'A|B'],
-		['A', 'A'],
-		['B', 'B'],
-	] as const) {
-		add(
-			modes,
-			`mode_${mode.toLowerCase()}`,
-			`Control ${label}`,
-			label,
-			'replayChannels',
-			{ mode },
-			{ feedbacks: [{ feedbackId: 'mode', options: { mode } }] },
-		)
-	}
-	const channelButtons = (ch: 'A' | 'B'): string[] => {
-		const list: string[] = []
-		const c = ch.toLowerCase()
-		const on = { channel: ch }
-		add(
-			list,
-			`${c}_live`,
-			`${ch}: back to live`,
-			`${ch}\\nLIVE`,
-			'replayTransport',
-			{ action: 'live', ...on },
-			{ bgcolor: 0x4a0d14, feedbacks: [{ feedbackId: 'rewindLive', options: on }] },
-		)
-		add(
-			list,
-			`${c}_playpause`,
-			`${ch}: Rewind play / pause`,
-			`${ch}\\nPLAY\\nPAUSE`,
-			'replayTransport',
-			{ action: 'playPause', ...on },
-			{ feedbacks: [{ feedbackId: 'rewindPlaying', options: on }] },
-		)
-		add(
-			list,
-			`${c}_playlist_play`,
-			`${ch}: play the selected playlist`,
-			`${ch} PLAY\\n${v(`${c}_target_playlist`)}`,
-			'outputControl',
-			{ action: 'play', ...on },
-			{ size: '14', feedbacks: [{ feedbackId: 'outputPlaying', options: on }] },
-		)
-		add(
-			list,
-			`${c}_playlist_stop`,
-			`${ch}: stop the playlist`,
-			`${ch}\\nSTOP`,
-			'outputControl',
-			{ action: 'stop', ...on },
-			{ bgcolor: 0x4a0d14 },
-		)
-		add(
-			list,
-			`${c}_info`,
-			`${ch}: camera on air and state`,
-			`${ch} CAM ${v(`${c}_tally`)}\\n${v(`${c}_timecode`)}`,
-			'replayChannels',
-			{ mode: ch },
-			{ size: '14', feedbacks: [{ feedbackId: 'mode', options: { mode: ch } }] },
-		)
-		return list
-	}
-	const sources: string[] = []
-	for (let n = 1; n <= 4; n++) {
-		add(
-			sources,
-			`output_${n}_source`,
-			`Output ${n}: swap A / B`,
-			`OUT ${n}\\n${v(`output_${n}_source`)}`,
-			'outputSource',
-			{ output: n, source: 'toggle' },
-		)
-	}
-	section('channels', 'Channels A and B', [
-		{ id: 'modes', name: 'What is controlled', presets: modes },
-		{ id: 'channel_a', name: 'Channel A', presets: channelButtons('A') },
-		{ id: 'channel_b', name: 'Channel B', presets: channelButtons('B') },
-		{ id: 'sources', name: 'What the outputs send', presets: sources },
-	])
-
 	// ── Rewind ───────────────────────────────────────────────────────────────
 	const transport: string[] = []
 	add(
@@ -386,7 +300,7 @@ export function UpdatePresets(self: ModuleInstance): void {
 	add(
 		control,
 		'output_play',
-		'Playlist: play / resume',
+		'Output: play / resume',
 		'PLAY',
 		'outputControl',
 		{ action: 'play' },
@@ -395,7 +309,7 @@ export function UpdatePresets(self: ModuleInstance): void {
 	add(
 		control,
 		'output_pause',
-		'Playlist: pause / resume',
+		'Output: pause / resume',
 		'PAUSE',
 		'outputControl',
 		{ action: 'pause' },
@@ -404,18 +318,18 @@ export function UpdatePresets(self: ModuleInstance): void {
 	add(
 		control,
 		'output_stop',
-		'Playlist: stop (quit playing)',
+		'Output: stop (quit playing)',
 		'STOP',
 		'outputControl',
 		{ action: 'stop' },
 		{ bgcolor: 0x4a0d14 },
 	)
-	add(control, 'output_prev', 'Playlist: previous event', '◀ PREV', 'outputControl', { action: 'prev' })
-	add(control, 'output_next', 'Playlist: next event', 'NEXT ▶', 'outputControl', { action: 'next' })
+	add(control, 'output_prev', 'Output: previous event', '◀ PREV', 'outputControl', { action: 'prev' })
+	add(control, 'output_next', 'Output: next event', 'NEXT ▶', 'outputControl', { action: 'next' })
 	add(
 		control,
 		'output_info',
-		'Playlist: event on air',
+		'Output: event on air',
 		`${v('output_clip')}/${v('output_clips')}\\n${v('output_clip_remaining')}s`,
 		'outputControl',
 		{ action: 'pause' },
@@ -471,7 +385,7 @@ export function UpdatePresets(self: ModuleInstance): void {
 		{ mode: 'toggle' },
 		{ feedbacks: [{ feedbackId: 'recording', options: {} }] },
 	)
-	section('output', 'Playlist, outputs and recording', [
+	section('output', 'Output and recording', [
 		{ id: 'play', name: 'Play events', presets: play },
 		{ id: 'control', name: 'Playback control', presets: control },
 		{ id: 'exit', name: 'End of playlist', presets: exit },

@@ -7,28 +7,17 @@ import { UpdateFeedbacks } from '../dist/feedbacks.js'
 import { UpdatePresets } from '../dist/presets.js'
 import { VariableValues } from '../dist/variables.js'
 
-const channel = (over = {}) => ({
+const replay = (over = {}) => ({
 	timecode: '01:02:03:04',
-	camera: 3,
-	live: false,
-	playing: true,
-	speed: 0.5,
+	rewind: { camera: 3, live: false, playing: true, speed: 0.5 },
 	inOut: { in: null, out: null, inTimecode: null, outTimecode: null },
 	clip: null,
 	targetPlaylist: null,
-	playlist: null,
+	output: null,
 	endAction: 'exit',
-	tally: 3,
-	...over,
-})
-const replay = (over = {}) => ({
-	mode: 'A',
-	selected: 'A',
-	a: channel(),
-	b: channel(),
 	recording: true,
-	outputs: [{ id: 2, state: 'live', error: null, source: 'B' }],
-	outputSources: ['A', 'B', 'A', 'A'],
+	tally: { rewind: 3, output: 3 },
+	outputs: [{ id: 2, state: 'live', error: null }],
 	...over,
 })
 
@@ -101,12 +90,6 @@ test('the presets cover what was asked for', () => {
 		'exit_exit',
 		'rec_toggle',
 		'output_1_toggle',
-		'mode_ab',
-		'mode_a',
-		'mode_b',
-		'a_live',
-		'b_playlist_play',
-		'output_4_source',
 	].forEach(has)
 })
 
@@ -125,18 +108,15 @@ test('actions turn into the app’s API commands (docs/API.md)', () => {
 	assert.equal(call('outputControl', { action: 'stop' }).command, 'outputStop')
 	assert.equal(call('outputControl', { action: 'next' }).command, 'nextClip')
 	assert.deepEqual(call('outputExit', { action: 'hold' }), { command: 'setEndAction', params: { action: 'hold' } })
-	assert.equal(
-		call('outputExit', { action: 'cycle' }, replay({ a: channel({ endAction: 'loop' }) })).params.action,
-		'hold',
-	)
-	assert.equal(call('outputExit', { action: 'cycle' }, replay()).params.action, 'loop')
+	assert.equal(call('outputExit', { action: 'cycle' }, { endAction: 'loop' }).params.action, 'hold')
+	assert.equal(call('outputExit', { action: 'cycle' }, { endAction: 'exit' }).params.action, 'loop')
 	assert.deepEqual(call('replayMove', { point: 'out', amount: -5, unit: 'ms', target: 'clip' }), {
 		command: 'nudgePoint',
 		params: { point: 'out', amount: -5, unit: 'ms', target: 'clip' },
 	})
 	assert.deepEqual(call('replaySpeed', { mode: 'set', percent: 150 }), { command: 'speed', params: { percent: 150 } })
-	assert.equal(call('outputStream', { output: 2, mode: 'toggle' }, replay()).command, 'stopOutput')
-	assert.equal(call('recording', { mode: 'toggle' }, replay({ recording: false })).command, 'startRecording')
+	assert.equal(call('outputStream', { output: 2, mode: 'toggle' }, { outputs: [{ id: 2 }] }).command, 'stopOutput')
+	assert.equal(call('recording', { mode: 'toggle' }, { recording: false }).command, 'startRecording')
 })
 
 /** Options as Companion keeps them. */
@@ -193,41 +173,19 @@ test('buttons converted by 0.2.0 and 0.3.0 are repaired, the others left alone',
 
 test('numbers that an expression gives as text reach the app as numbers', () => {
 	assert.deepEqual(apiCall('replayCamera', { mode: 'select', camera: '4' }).params, { camera: 4 })
-	assert.deepEqual(apiCall('outputSource', { output: '2', source: 'A' }).params, { output: 2, source: 'A' })
+	assert.deepEqual(apiCall('outputStream', { output: '2', mode: 'start' }).params, { output: 2 })
 	assert.equal(apiCall('replayMark', { kind: 'inOut' }).params.ms, undefined)
 })
 
-test('the channel of an action goes to the app only when one is chosen', () => {
-	const channelOf = (id, o) => apiCall(id, o, replay()).params.channel
-	assert.equal(channelOf('replayTransport', { action: 'live' }), undefined)
-	assert.equal(channelOf('replayTransport', { action: 'live', channel: 'selected' }), undefined)
-	assert.equal(channelOf('replayTransport', { action: 'live', channel: 'B' }), 'B')
-	assert.equal(channelOf('outputControl', { action: 'stop', channel: 'AB' }), 'AB')
-	// A mark on live belongs to no channel.
-	assert.equal(channelOf('replayEvent', { action: 'markLive', channel: 'B' }), undefined)
-	assert.equal(channelOf('recording', { mode: 'start', channel: 'B' }), undefined)
-})
-
-test('what is controlled and what the outputs send', () => {
-	assert.deepEqual(apiCall('replayChannels', { mode: 'AB' }), { command: 'setMode', params: { mode: 'AB' } })
-	const source = (output, src) => apiCall('outputSource', { output, source: src }, replay()).params
-	assert.deepEqual(source(1, 'B'), { output: 1, source: 'B' })
-	assert.deepEqual(source(1, 'toggle'), { output: 1, source: 'B' })
-	assert.deepEqual(source(2, 'toggle'), { output: 2, source: 'A' })
-})
-
-test('feedbacks look at the chosen channel, else the controlled one', () => {
-	const onB = replay({ mode: 'B', selected: 'B', b: channel({ camera: 7, live: true }) })
-	const { feedbacks } = capture(onB)
+test('feedbacks follow the state', () => {
+	const { feedbacks } = capture(replay({ endAction: 'loop' }))
 	const is = (id, options) => feedbacks[id].callback({ options })
-	assert.equal(is('camera', { camera: 7 }), true)
-	assert.equal(is('camera', { camera: 7, channel: 'A' }), false)
-	assert.equal(is('rewindLive', { channel: 'selected' }), true)
-	assert.equal(is('rewindLive', { channel: 'A' }), false)
-	assert.deepEqual([is('mode', { mode: 'B' }), is('mode', { mode: 'AB' })], [true, false])
+	assert.deepEqual([is('camera', { camera: 3 }), is('camera', { camera: 4 })], [true, false])
+	assert.deepEqual([is('rewindPlaying', {}), is('rewindLive', {}), is('recording', {})], [true, false, true])
+	assert.deepEqual([is('speed', { percent: 50 }), is('endAction', { action: 'loop' })], [true, true])
 	assert.deepEqual(
-		[is('outputSource', { output: 2, source: 'B' }), is('outputSource', { output: 1, source: 'B' })],
-		[true, false],
+		[is('outputState', { output: 2, state: 'live' }), is('outputState', { output: 1, state: 'off' })],
+		[true, true],
 	)
 	// Not connected: nothing is lit, whatever a button looks for.
 	const off = capture(undefined).feedbacks
@@ -235,17 +193,8 @@ test('feedbacks look at the chosen channel, else the controlled one', () => {
 		const options = Object.fromEntries(f.options.map((o) => [o.id, o.default]))
 		assert.equal(f.callback({ options }), false, id)
 	}
-	assert.equal(off.endAction.callback({ options: { action: 'exit', channel: 'selected' } }), false)
+	assert.equal(off.endAction.callback({ options: { action: 'exit' } }), false)
 	assert.equal(off.outputState.callback({ options: { output: 1, state: 'off' } }), false)
-})
-
-test('variables: the controlled channel, and each channel by name', () => {
-	const v = VariableValues(replay({ mode: 'B', selected: 'B', a: channel({ camera: 1, speed: 1 }) }))
-	assert.deepEqual(
-		[v.mode, v.camera, v.a_camera, v.b_camera, v.speed, v.a_speed, v.output_2_source],
-		['B', '3', '1', '3', '50', '100', 'B'],
-	)
-	assert.equal(VariableValues(replay({ mode: 'AB' })).mode, 'A|B')
 })
 
 test('without a connection every variable is empty, none keeps an old value', () => {
@@ -254,10 +203,10 @@ test('without a connection every variable is empty, none keeps an old value', ()
 	assert.ok(Object.values(none).every((v) => v === ''))
 })
 
-test('variables are built from a state, with no clip and no playlist', () => {
+test('variables are built from a state, with no clip and no output', () => {
 	const v = VariableValues(replay())
 	assert.deepEqual(
-		[v.rewind_state, v.recording, v.clip_name, v.output_mode, v.output_1_state, v.output_2_state],
-		['playing', 'on', '', 'mirror', 'off', 'live'],
+		[v.camera, v.rewind_state, v.speed, v.recording, v.clip_name, v.tally, v.output_1_state, v.output_2_state],
+		['3', 'playing', '50', 'on', '', '3', 'off', 'live'],
 	)
 })
