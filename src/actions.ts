@@ -384,7 +384,7 @@ export const DEFS: Record<ActionIds, Def> = {
 		],
 	},
 	outputStream: {
-		name: 'Output: Start / Stop Stream (SRT / RTMP / UDP / file)',
+		name: 'Output: Start / Stop Stream (SRT / RTMP / UDP / Decklink / file)',
 		options: [
 			{ id: 'output', type: 'dropdown', label: 'Output', choices: OUTPUT_CHOICES, default: 1 },
 			dropdown(

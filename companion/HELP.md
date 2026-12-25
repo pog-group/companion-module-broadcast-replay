@@ -2,7 +2,7 @@
 
 Controls Broadcast Replay (channels A and B, Rewind, IN / OUT, clips, playlists, outputs and recording) from Companion.
 
-This is the module for Broadcast Replay **0.15.0**, on Companion **5.1 or newer**. Each version of Broadcast Replay has a version of the module with the same number: take the one of your app. An app older than 0.13.0 is refused, with a message on the connection.
+This is the module for Broadcast Replay **0.16.0**, on Companion **5.1 or newer**. Each version of Broadcast Replay has a version of the module with the same number: take the one of your app. An app older than 0.13.0 is refused, with a message on the connection.
 
 ### Connecting
 
@@ -32,7 +32,7 @@ Each action has a selector, in the style of vMix's Replay functions:
 - **Playlist: Play Events**: all playlists, the selected event only, or the selected event and everything below it.
 - **Playlist: Playback Control**: play, pause / resume, stop (quit playing, back to where Rewind was), next / previous event.
 - **Playlist: End of Playlist**: Loop, Hold, Exit, or cycle through them (the feedback and the `end_action` variable show the current one).
-- **Output: Start / Stop Stream** (SRT, RTMP, UDP or a file) and **Recording**.
+- **Output: Start / Stop Stream** (SRT, RTMP, UDP, Decklink or a file) and **Recording**.
 
 Buttons made with the 0.1.x actions are converted to these automatically. Preset buttons made before 0.4.0 do not light up: drag them from the presets again.
 
