@@ -2,7 +2,7 @@
 
 Controls Broadcast Replay (channels A and B, Rewind, IN / OUT, clips, playlists, outputs and recording) from Companion.
 
-This is the module for Broadcast Replay **0.14.0**, on Companion **5.1 or newer**. Each version of Broadcast Replay has a version of the module with the same number: take the one of your app. An app older than 0.13.0 is refused, with a message on the connection.
+This is the module for Broadcast Replay **0.15.0**, on Companion **5.1 or newer**. Each version of Broadcast Replay has a version of the module with the same number: take the one of your app. An app older than 0.13.0 is refused, with a message on the connection.
 
 ### Connecting
 
