@@ -5,7 +5,7 @@
 	"name": "Broadcast Replay",
 	"shortname": "Replay",
 	"description": "Control Broadcast Replay: rewind, channels A and B, IN / OUT, clips, playlists, outputs, recording",
-	"version": "0.13.0",
+	"version": "0.13.1",
 	"license": "MIT",
 	"repository": "git+https://github.com/pog-group/companion-module-broadcast-replay.git",
 	"bugs": "https://github.com/pog-group/companion-module-broadcast-replay/issues",
