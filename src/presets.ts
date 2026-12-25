@@ -351,12 +351,25 @@ export function UpdatePresets(self: ModuleInstance): void {
 			id: `quickRewind${n}`,
 		})
 	}
+	const tags: string[] = []
+	for (let n = 1; n <= 9; n++) {
+		add(
+			tags,
+			`tag_${n}`,
+			`Tag ${n} of the project: put on / take off`,
+			`TAG ${n}\\n${v(`tag_${n}`)}`,
+			'clipTag',
+			{ number: n },
+			{ size: '14', feedbacks: [{ feedbackId: 'clipTagged', options: { number: n } }] },
+		)
+	}
 	section('clips', 'Marks and events', [
 		{ id: 'marks', name: 'Marks', presets: marks },
 		{ id: 'clip_list', name: 'Select and adjust events', presets: clipList },
 		{ id: 'nudge_in', name: 'Move In', presets: nudgeIn },
 		{ id: 'nudge_out', name: 'Move Out', presets: nudgeOut },
 		{ id: 'quick', name: 'Quick events', presets: quick },
+		{ id: 'tags', name: 'Clip tags', presets: tags },
 	])
 
 	// ── Output, streams, REC ─────────────────────────────────────────────────

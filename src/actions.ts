@@ -4,8 +4,8 @@ import type {
 	SomeCompanionActionInputField,
 } from '@companion-module/base'
 import type ModuleInstance from './main.js'
-import { channelOf, type ReplayState } from './api.js'
-import { CAMERA_CHOICES, MODE_CHOICES, OUTPUT_CHOICES } from './feedbacks.js'
+import { channelOf, tagName, type ReplayState } from './api.js'
+import { CAMERA_CHOICES, MODE_CHOICES, OUTPUT_CHOICES, TAG_FIELDS } from './feedbacks.js'
 
 type Options = CompanionOptionValues
 
@@ -25,6 +25,7 @@ export type ActionIds =
 	| 'replayMove'
 	| 'clipLast'
 	| 'quickClip'
+	| 'clipTag'
 	| 'outputPlayClips'
 	| 'outputControl'
 	| 'outputExit'
@@ -314,6 +315,25 @@ export const DEFS: Record<ActionIds, Def> = {
 			),
 		],
 	},
+	clipTag: {
+		name: 'Replay: Tag Event',
+		channel: true,
+		description:
+			'The event made last, or the selected one once another has been selected. A tag typed by name joins the project’s tags. Needs Broadcast Replay 0.14.0.',
+		options: [
+			...TAG_FIELDS,
+			dropdown(
+				'state',
+				'Function',
+				[
+					{ id: 'toggle', label: 'Put on / take off' },
+					{ id: 'on', label: 'Put on' },
+					{ id: 'off', label: 'Take off' },
+				],
+				'toggle',
+			),
+		],
+	},
 	outputPlayClips: {
 		name: 'Playlist: Play Events',
 		channel: true,
@@ -364,7 +384,7 @@ export const DEFS: Record<ActionIds, Def> = {
 		],
 	},
 	outputStream: {
-		name: 'Output: Start / Stop Stream (SRT / RTMP / UDP / file)',
+		name: 'Output: Start / Stop Stream (SRT / RTMP / UDP / Decklink / file)',
 		options: [
 			{ id: 'output', type: 'dropdown', label: 'Output', choices: OUTPUT_CHOICES, default: 1 },
 			dropdown(
@@ -488,6 +508,11 @@ function commandOf(id: ActionIds, o: Options, state: ReplayState | undefined): A
 			return call('clipLast', { from: o.from, ms: num(o.ms) })
 		case 'quickClip':
 			return call('quickClip', { id: o.id })
+		case 'clipTag':
+			// By number the app only toggles: to put on or take off, the tag goes by its name.
+			return o.by !== 'name' && o.state === 'toggle'
+				? call('quickTag', { number: num(o.number) })
+				: call('tagClip', { tag: tagName(state, o.by, o.number, o.tag), state: o.state })
 		case 'outputPlayClips':
 			return call('playClips', { scope: o.scope })
 		case 'outputControl':

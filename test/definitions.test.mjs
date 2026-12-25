@@ -107,6 +107,8 @@ test('the presets cover what was asked for', () => {
 		'a_live',
 		'b_playlist_play',
 		'output_4_source',
+		'tag_1',
+		'tag_9',
 	].forEach(has)
 })
 
@@ -260,4 +262,66 @@ test('variables are built from a state, with no clip and no playlist', () => {
 		[v.rewind_state, v.recording, v.clip_name, v.output_mode, v.output_1_state, v.output_2_state],
 		['playing', 'on', '', 'mirror', 'off', 'live'],
 	)
+})
+
+const clip = (over = {}) => ({
+	id: 'c1',
+	name: 'Goal 1',
+	playlist: 'Goals',
+	index: 1,
+	count: 3,
+	camera: 2,
+	audioCamera: null,
+	inTimecode: '01:00:00:00',
+	outTimecode: '01:00:05:00',
+	durationMs: 5000,
+	tags: ['Goal', 'Home'],
+	...over,
+})
+const TAGS = [
+	{ name: 'Goal', color: '#2fa866' },
+	{ name: 'Foul', color: '#d9822b' },
+]
+
+test('a tag goes by its number or its name', () => {
+	const call = (o) => apiCall('clipTag', o, replay({ tags: TAGS }))
+	assert.deepEqual(call({ by: 'number', number: 2, state: 'toggle' }), { command: 'quickTag', params: { number: 2 } })
+	assert.deepEqual(call({ by: 'number', number: '2', state: 'on' }), {
+		command: 'tagClip',
+		params: { tag: 'Foul', state: 'on' },
+	})
+	assert.deepEqual(call({ by: 'name', tag: ' Offside ', state: 'toggle', channel: 'B' }), {
+		command: 'tagClip',
+		params: { tag: 'Offside', state: 'toggle', channel: 'B' },
+	})
+	// No such tag: the app refuses an empty name, and nothing else is toggled.
+	assert.deepEqual(call({ by: 'number', number: 5, state: 'off' }).params, { tag: '', state: 'off' })
+})
+
+test('a tag lights up when the selected clip has it', () => {
+	const { feedbacks } = capture(replay({ tags: TAGS, a: channel({ clip: clip() }) }))
+	const has = (options) => feedbacks.clipTagged.callback({ options })
+	assert.deepEqual(
+		[has({ by: 'number', number: 1 }), has({ by: 'number', number: 2 }), has({ by: 'number', number: 3 })],
+		[true, false, false],
+	)
+	assert.deepEqual(
+		[has({ by: 'name', tag: 'home ' }), has({ by: 'name', tag: '' }), has({ by: 'number', number: 1, channel: 'B' })],
+		[true, false, false],
+	)
+})
+
+test('variables of the tags and of an imported clip, also from an app that has neither', () => {
+	const v = VariableValues(replay({ tags: TAGS, a: channel({ clip: clip({ audioCamera: 4 }) }) }))
+	assert.deepEqual(
+		[v.tag_1, v.tag_2, v.tag_3, v.clip_tags, v.clip_camera, v.clip_audio_camera],
+		['Goal', 'Foul', '', 'Goal, Home', '2', '4'],
+	)
+	const file = VariableValues(replay({ a: channel({ clip: clip({ camera: null, tags: [] }), tally: null }) }))
+	assert.deepEqual([file.clip_camera, file.tally, file.a_tally, file.clip_tags], ['', '', '', ''])
+	const older = clip()
+	delete older.tags
+	delete older.audioCamera
+	const old = VariableValues(replay({ a: channel({ clip: older }) }))
+	assert.deepEqual([old.clip_tags, old.clip_audio_camera, old.tag_1, old.clip_camera], ['', '', '', '2'])
 })

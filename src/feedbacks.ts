@@ -2,9 +2,10 @@ import type {
 	CompanionFeedbackDefinitions,
 	CompanionInputFieldDropdown,
 	CompanionOptionValues,
+	SomeCompanionFeedbackInputField,
 } from '@companion-module/base'
 import type ModuleInstance from './main.js'
-import { channelOf, type ChannelState } from './api.js'
+import { channelOf, sameTag, tagName, type ChannelState } from './api.js'
 
 export type FeedbacksSchema = {
 	recording: { type: 'boolean'; options: CompanionOptionValues }
@@ -17,6 +18,7 @@ export type FeedbacksSchema = {
 	hasIn: { type: 'boolean'; options: { channel: string } }
 	hasOut: { type: 'boolean'; options: { channel: string } }
 	clipSelected: { type: 'boolean'; options: { channel: string } }
+	clipTagged: { type: 'boolean'; options: { by: string; number: number; tag: string; channel: string } }
 	outputPlaying: { type: 'boolean'; options: { channel: string } }
 	endAction: { type: 'boolean'; options: { action: string; channel: string } }
 	outputPaused: { type: 'boolean'; options: { channel: string } }
@@ -35,6 +37,38 @@ export const MODE_CHOICES = [
 	{ id: 'AB', label: 'A|B (both as one)' },
 	{ id: 'A', label: 'A' },
 	{ id: 'B', label: 'B' },
+]
+
+/** Which tag: by its place in the project's list, or by its name. */
+export const TAG_FIELDS: SomeCompanionFeedbackInputField<'by' | 'number' | 'tag'>[] = [
+	{
+		id: 'by',
+		type: 'dropdown',
+		label: 'Tag',
+		choices: [
+			{ id: 'number', label: 'By its number in the project’s list' },
+			{ id: 'name', label: 'By its name' },
+		],
+		default: 'number',
+		// Read by the visibility expressions: never an expression itself.
+		disableAutoExpression: true,
+	},
+	{
+		id: 'number',
+		type: 'dropdown',
+		label: 'Number',
+		choices: Array.from({ length: 9 }, (_, i) => ({ id: i + 1, label: `Tag ${i + 1}` })),
+		default: 1,
+		isVisibleExpression: '$(options:by) == "number"',
+	},
+	{
+		id: 'tag',
+		type: 'textinput',
+		label: 'Name',
+		default: '',
+		useVariables: true,
+		isVisibleExpression: '$(options:by) == "name"',
+	},
 ]
 
 const channel: { id: 'channel' } & Omit<CompanionInputFieldDropdown, 'id'> = {
@@ -148,6 +182,16 @@ export function FeedbackDefinitions(self: ModuleInstance): CompanionFeedbackDefi
 			options: [channel],
 			defaultStyle: { bgcolor: BLUE, color: 0xffffff },
 			callback: (f) => on(f.options)?.clip != null,
+		},
+		clipTagged: {
+			type: 'boolean',
+			name: 'The selected clip has the tag',
+			options: [...TAG_FIELDS, channel],
+			defaultStyle: { bgcolor: GREEN, color: 0xffffff },
+			callback: (f) => {
+				const tag = tagName(self.state, f.options.by, f.options.number, f.options.tag)
+				return tag !== '' && (on(f.options)?.clip?.tags ?? []).some((t) => sameTag(t, tag))
+			},
 		},
 		outputPlaying: {
 			type: 'boolean',
