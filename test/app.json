@@ -1,0 +1,421 @@
+{
+	"app": "0.13.0",
+	"commands": {
+		"setMode": {
+			"mode": {
+				"type": "string",
+				"required": true,
+				"choices": ["AB", "A", "B"]
+			}
+		},
+		"selectCamera": {
+			"camera": {
+				"type": "integer",
+				"required": true
+			},
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"nextCamera": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"prevCamera": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"togglePlay": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"step": {
+			"frames": {
+				"type": "integer",
+				"required": true
+			},
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"seek": {
+			"ms": {
+				"type": "number",
+				"required": true
+			},
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"live": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"speed": {
+			"percent": {
+				"type": "number",
+				"required": true
+			},
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"speedStep": {
+			"percent": {
+				"type": "number",
+				"required": true
+			},
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"markIn": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"markOut": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"markRange": {
+			"kind": {
+				"type": "string",
+				"required": true,
+				"choices": ["inLive", "inOut", "inOutLive", "inOutFuture"]
+			},
+			"ms": {
+				"type": "number",
+				"required": false
+			},
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"clearInOut": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"gotoIn": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"gotoOut": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"createClip": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"adjustPoint": {
+			"point": {
+				"type": "string",
+				"required": true,
+				"choices": ["in", "out"]
+			},
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"nudgePoint": {
+			"point": {
+				"type": "string",
+				"required": true,
+				"choices": ["in", "out"]
+			},
+			"amount": {
+				"type": "number",
+				"required": true
+			},
+			"unit": {
+				"type": "string",
+				"required": false,
+				"choices": ["frames", "ms"]
+			},
+			"target": {
+				"type": "string",
+				"required": false,
+				"choices": ["auto", "clip", "points"]
+			},
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"nudgeStep": {
+			"point": {
+				"type": "string",
+				"required": true,
+				"choices": ["in", "out"]
+			},
+			"steps": {
+				"type": "integer",
+				"required": true
+			},
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"selectPrevClip": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"selectNextClip": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"clipLast": {
+			"from": {
+				"type": "string",
+				"required": true,
+				"choices": ["live", "position"]
+			},
+			"ms": {
+				"type": "number",
+				"required": true
+			},
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"quickClip": {
+			"id": {
+				"type": "string",
+				"required": true,
+				"choices": ["quickLive1", "quickLive2", "quickLive3", "quickRewind1", "quickRewind2", "quickRewind3"]
+			},
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"markLive": {},
+		"markHere": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"nextTargetPlaylist": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"outputPlay": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"playClips": {
+			"scope": {
+				"type": "string",
+				"required": true,
+				"choices": ["all", "selected", "fromSelected"]
+			},
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"setEndAction": {
+			"action": {
+				"type": "string",
+				"required": true,
+				"choices": ["loop", "hold", "exit"]
+			},
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"outputPause": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"outputStop": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"nextClip": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"prevClip": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"startOutput": {
+			"output": {
+				"type": "integer",
+				"required": true
+			}
+		},
+		"stopOutput": {
+			"output": {
+				"type": "integer",
+				"required": true
+			}
+		},
+		"toggleOutput": {
+			"output": {
+				"type": "integer",
+				"required": true
+			}
+		},
+		"setOutputSource": {
+			"output": {
+				"type": "integer",
+				"required": true
+			},
+			"source": {
+				"type": "string",
+				"required": true,
+				"choices": ["A", "B"]
+			}
+		},
+		"startRecording": {},
+		"stopRecording": {}
+	},
+	"state": {
+		"a": {
+			"camera": 1,
+			"clip": {
+				"camera": 1,
+				"count": 1,
+				"durationMs": 5000,
+				"id": "id",
+				"in": 1000000000000,
+				"inTimecode": "00:00:00:00",
+				"index": 1,
+				"name": "Input 1 · 00:00:00",
+				"out": 1000000000000,
+				"outTimecode": "00:00:00:00",
+				"playlist": "Playlist 1"
+			},
+			"endAction": "exit",
+			"inOut": {
+				"in": null,
+				"inTimecode": null,
+				"out": null,
+				"outTimecode": null
+			},
+			"live": false,
+			"playing": false,
+			"playlist": null,
+			"speed": 1,
+			"tally": 1,
+			"targetPlaylist": "Playlist 1",
+			"timecode": "00:00:00:00"
+		},
+		"b": {
+			"camera": 1,
+			"clip": {
+				"camera": 1,
+				"count": 1,
+				"durationMs": 5000,
+				"id": "id",
+				"in": 1000000000000,
+				"inTimecode": "00:00:00:00",
+				"index": 1,
+				"name": "Input 1 · 00:00:00",
+				"out": 1000000000000,
+				"outTimecode": "00:00:00:00",
+				"playlist": "Playlist 1"
+			},
+			"endAction": "exit",
+			"inOut": {
+				"in": null,
+				"inTimecode": null,
+				"out": null,
+				"outTimecode": null
+			},
+			"live": false,
+			"playing": false,
+			"playlist": null,
+			"speed": 1,
+			"tally": 1,
+			"targetPlaylist": "Playlist 1",
+			"timecode": "00:00:00:00"
+		},
+		"mode": "AB",
+		"outputSources": ["A", "A", "A", "A"],
+		"outputs": [],
+		"recording": false,
+		"selected": "A"
+	}
+}

@@ -21,5 +21,12 @@ Structure: `src/api.ts` (the WebSocket for state and commands, HTTP without it, 
 actions with a selector, turned into API commands), `feedbacks.ts`, `variables.ts`, `presets.ts`, `upgrades.ts` (buttons
 made with older versions), `main.ts`.
 
+`test/app.json` is the app's API as the app describes it: the tests hold every action, with all its options, against it.
+After a change of the API, record it again from a running app with an empty project, then add what the tests ask for:
+
+```
+node tools/record-app.mjs 0.13.0 127.0.0.1 7420 <token>
+```
+
 The module needs Companion 5.1 or newer (module API 2.2) and the app's API: WebSocket `/api/v1/ws`, HTTP
 `GET /api/v1/state` and `POST /api/v1/command`, each with the token in the `Authorization` header.
