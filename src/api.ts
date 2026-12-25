@@ -19,7 +19,12 @@ export interface ChannelState {
 		playlist: string
 		index: number
 		count: number
-		camera: number
+		/** null: an imported clip, of no camera (app 0.14.0). */
+		camera: number | null
+		/** Whose sound it plays with; null: its own (app 0.14.0). */
+		audioCamera?: number | null
+		/** Names of its tags (app 0.14.0). */
+		tags?: string[]
 		inTimecode: string
 		outTimecode: string
 		durationMs: number
@@ -36,7 +41,8 @@ export interface ChannelState {
 		playlistRemainingMs: number | null
 	} | null
 	endAction: 'loop' | 'hold' | 'exit'
-	tally: number
+	/** null: an imported clip is on air. */
+	tally: number | null
 }
 
 export interface ReplayState {
@@ -48,12 +54,21 @@ export interface ReplayState {
 	recording: boolean
 	outputs: { id: number; state: 'connecting' | 'live' | 'error'; error: string | null; source: Channel }[]
 	outputSources: Channel[]
+	/** The project's clip tags, in the order of the numbers (app 0.14.0). */
+	tags?: { name: string; color: string }[]
 }
 
 /** A channel's state: `A`, `B`, or the controlled one (anything else). */
 export function channelOf(s: ReplayState, channel?: unknown): ChannelState {
 	return (channel === 'A' || channel === 'B' ? channel : s.selected) === 'B' ? s.b : s.a
 }
+
+/** Upper and lower case are the same tag. */
+export const sameTag = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase()
+
+/** The name of the tag chosen by an action or a feedback: by its number in the project's list, or as typed. */
+export const tagName = (s: ReplayState | undefined, by: unknown, number: unknown, name: unknown): string =>
+	by === 'name' ? (typeof name === 'string' ? name.trim() : '') : (s?.tags?.[Number(number) - 1]?.name ?? '')
 
 /** Before 0.13.0 the app had no channels. */
 const hasChannels = (s: unknown): s is ReplayState =>

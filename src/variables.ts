@@ -13,7 +13,9 @@ const CHANNEL_VARIABLES = {
 	clip_name: 'selected clip: name',
 	clip_index: 'selected clip: number in its playlist',
 	clip_count: 'number of clips in its playlist',
-	clip_camera: 'selected clip: camera',
+	clip_camera: 'selected clip: camera (empty: an imported clip)',
+	clip_audio_camera: 'selected clip: camera its sound comes from (empty: its own)',
+	clip_tags: 'selected clip: tags, separated by commas',
 	clip_in: 'selected clip: IN timecode',
 	clip_out: 'selected clip: OUT timecode',
 	clip_duration: 'selected clip: duration in seconds',
@@ -24,11 +26,12 @@ const CHANNEL_VARIABLES = {
 	output_clips: 'playlist: clips in the queue',
 	output_speed: 'playlist: speed in percent',
 	output_clip_remaining: 'playlist: seconds left of the clip',
-	tally: 'camera on air (the clip’s during a playlist)',
+	tally: 'camera on air (the clip’s during a playlist; empty: an imported clip)',
 }
 
 type ChannelVariable = keyof typeof CHANNEL_VARIABLES
 type OutputNumber = 1 | 2 | 3 | 4
+type TagNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
 
 export type VariablesSchema = Record<
 	| ChannelVariable
@@ -36,12 +39,14 @@ export type VariablesSchema = Record<
 	| 'mode'
 	| 'recording'
 	| `output_${OutputNumber}_state`
-	| `output_${OutputNumber}_source`,
+	| `output_${OutputNumber}_source`
+	| `tag_${TagNumber}`,
 	string
 >
 
 const NAMES = Object.keys(CHANNEL_VARIABLES) as ChannelVariable[]
 const OUTPUTS: OutputNumber[] = [1, 2, 3, 4]
+const TAGS: TagNumber[] = [1, 2, 3, 4, 5, 6, 7, 8, 9]
 
 export function UpdateVariableDefinitions(self: ModuleInstance): void {
 	self.setVariableDefinitions(definitions())
@@ -61,10 +66,12 @@ function definitions(): Record<keyof VariablesSchema, { name: string }> {
 		defs[`output_${n}_state`] = { name: `Output ${n}: off, connecting, live or error` }
 		defs[`output_${n}_source`] = { name: `Output ${n}: the channel it sends, A or B` }
 	}
+	for (const n of TAGS) defs[`tag_${n}`] = { name: `Name of the project’s clip tag ${n}` }
 	return defs
 }
 
 const seconds = (ms: number | null | undefined): string => (ms == null ? '' : (Math.max(0, ms) / 1000).toFixed(1))
+const text = (n: number | null | undefined): string => (n == null ? '' : String(n))
 const percent = (speed: number): string => String(Math.round(speed * 100))
 
 function channelValues(c: ChannelState): Record<ChannelVariable, string> {
@@ -80,7 +87,9 @@ function channelValues(c: ChannelState): Record<ChannelVariable, string> {
 		clip_name: c.clip?.name ?? '',
 		clip_index: c.clip ? String(c.clip.index) : '',
 		clip_count: c.clip ? String(c.clip.count) : '',
-		clip_camera: c.clip ? String(c.clip.camera) : '',
+		clip_camera: text(c.clip?.camera),
+		clip_audio_camera: text(c.clip?.audioCamera),
+		clip_tags: c.clip?.tags?.join(', ') ?? '',
 		clip_in: c.clip?.inTimecode ?? '',
 		clip_out: c.clip?.outTimecode ?? '',
 		clip_duration: c.clip ? seconds(c.clip.durationMs) : '',
@@ -91,7 +100,7 @@ function channelValues(c: ChannelState): Record<ChannelVariable, string> {
 		output_clips: onAir ? String(onAir.clips) : '',
 		output_speed: p ? percent(p.speed) : '',
 		output_clip_remaining: seconds(p?.clipRemainingMs),
-		tally: String(c.tally),
+		tally: text(c.tally),
 	}
 }
 
@@ -112,5 +121,6 @@ export function VariableValues(s: ReplayState | undefined): VariablesSchema {
 		values[`output_${n}_state`] = s.outputs.find((o) => o.id === n)?.state ?? 'off'
 		values[`output_${n}_source`] = s.outputSources[n - 1] ?? ''
 	}
+	for (const n of TAGS) values[`tag_${n}`] = s.tags?.[n - 1]?.name ?? ''
 	return values
 }

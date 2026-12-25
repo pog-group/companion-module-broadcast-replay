@@ -1,5 +1,5 @@
 {
-	"app": "0.13.1",
+	"app": "0.14.0",
 	"commands": {
 		"setMode": {
 			"mode": {
@@ -245,6 +245,33 @@
 				"choices": ["A", "B", "AB"]
 			}
 		},
+		"tagClip": {
+			"tag": {
+				"type": "string",
+				"required": true
+			},
+			"state": {
+				"type": "string",
+				"required": false,
+				"choices": ["toggle", "on", "off"]
+			},
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"quickTag": {
+			"number": {
+				"type": "integer",
+				"required": true
+			},
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
 		"markLive": {},
 		"markHere": {
 			"channel": {
@@ -355,6 +382,7 @@
 		"a": {
 			"camera": 1,
 			"clip": {
+				"audioCamera": null,
 				"camera": 1,
 				"count": 1,
 				"durationMs": 5000,
@@ -365,7 +393,8 @@
 				"name": "Input 1 · 00:00:00",
 				"out": 1000000000000,
 				"outTimecode": "00:00:00:00",
-				"playlist": "Playlist 1"
+				"playlist": "Playlist 1",
+				"tags": ["Goal"]
 			},
 			"endAction": "exit",
 			"inOut": {
@@ -385,6 +414,7 @@
 		"b": {
 			"camera": 1,
 			"clip": {
+				"audioCamera": null,
 				"camera": 1,
 				"count": 1,
 				"durationMs": 5000,
@@ -395,7 +425,8 @@
 				"name": "Input 1 · 00:00:00",
 				"out": 1000000000000,
 				"outTimecode": "00:00:00:00",
-				"playlist": "Playlist 1"
+				"playlist": "Playlist 1",
+				"tags": ["Goal"]
 			},
 			"endAction": "exit",
 			"inOut": {
@@ -416,6 +447,12 @@
 		"outputSources": ["A", "A", "A", "A"],
 		"outputs": [],
 		"recording": false,
-		"selected": "A"
+		"selected": "A",
+		"tags": [
+			{
+				"color": "#2fa866",
+				"name": "Goal"
+			}
+		]
 	}
 }
