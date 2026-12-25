@@ -29,6 +29,8 @@ export interface ChannelState {
 		outTimecode: string
 		durationMs: number
 	} | null
+	/** The clip a tag goes to: the one just made until another is selected, then the selected one (app 0.14.0). */
+	tagClip?: { id: string; name: string; tags: string[] } | null
 	targetPlaylist: string | null
 	/** While a playlist is on the channel. */
 	playlist: {

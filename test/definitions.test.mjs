@@ -311,6 +311,18 @@ test('a tag lights up when the selected clip has it', () => {
 	)
 })
 
+test('a tag shows for the clip it goes to: the one just made, whatever is selected', () => {
+	const lit = (a) => {
+		const { feedbacks } = capture(replay({ tags: TAGS, a: channel(a) }))
+		return [1, 2].map((number) => feedbacks.clipTagged.callback({ options: { by: 'number', number } }))
+	}
+	assert.deepEqual(lit({ clip: clip(), tagClip: { id: 'c9', name: 'New', tags: ['Foul'] } }), [false, true])
+	assert.deepEqual(lit({ clip: null, tagClip: { id: 'c9', name: 'New', tags: ['Goal'] } }), [true, false])
+	// The app says there is none; one that says nothing about it: the selected clip.
+	assert.deepEqual(lit({ clip: clip(), tagClip: null }), [false, false])
+	assert.deepEqual(lit({ clip: clip() }), [true, false])
+})
+
 test('variables of the tags and of an imported clip, also from an app that has neither', () => {
 	const v = VariableValues(replay({ tags: TAGS, a: channel({ clip: clip({ audioCamera: 4 }) }) }))
 	assert.deepEqual(
