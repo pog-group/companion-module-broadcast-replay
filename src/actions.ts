@@ -4,8 +4,8 @@ import type {
 	SomeCompanionActionInputField,
 } from '@companion-module/base'
 import type ModuleInstance from './main.js'
-import type { ReplayState } from './api.js'
-import { CAMERA_CHOICES, OUTPUT_CHOICES } from './feedbacks.js'
+import { channelOf, type ReplayState } from './api.js'
+import { CAMERA_CHOICES, MODE_CHOICES, OUTPUT_CHOICES } from './feedbacks.js'
 
 type Options = CompanionOptionValues
 
@@ -14,6 +14,7 @@ type Options = CompanionOptionValues
  * action per API command.
  */
 export type ActionIds =
+	| 'replayChannels'
 	| 'replayCamera'
 	| 'replayTransport'
 	| 'replaySpeed'
@@ -28,6 +29,7 @@ export type ActionIds =
 	| 'outputControl'
 	| 'outputExit'
 	| 'outputStream'
+	| 'outputSource'
 	| 'recording'
 
 export type ActionsSchema = Record<ActionIds, { options: Options }>
@@ -73,12 +75,33 @@ export const EXIT_MODES: Choices = [
 interface Def {
 	name: string
 	description?: string
+	/** Acts on a channel: gets the Channel selector. */
+	channel?: true
 	options?: Field[]
 }
 
+const CHANNEL = dropdown(
+	'channel',
+	'Channel',
+	[
+		{ id: 'selected', label: 'The controlled one' },
+		{ id: 'A', label: 'A' },
+		{ id: 'B', label: 'B' },
+		{ id: 'AB', label: 'A and B' },
+	],
+	'selected',
+)
+
 export const DEFS: Record<ActionIds, Def> = {
+	replayChannels: {
+		name: 'Replay: Control A|B, A or B',
+		description:
+			'A|B controls both channels as one. Back to A|B, B shows what A shows at once: a playlist on B ends without asking.',
+		options: [dropdown('mode', 'Control', MODE_CHOICES, 'AB')],
+	},
 	replayCamera: {
 		name: 'Replay: Select Camera',
+		channel: true,
 		options: [
 			dropdown(
 				'mode',
@@ -102,6 +125,7 @@ export const DEFS: Record<ActionIds, Def> = {
 	},
 	replayTransport: {
 		name: 'Replay: Transport',
+		channel: true,
 		options: [
 			dropdown(
 				'action',
@@ -128,7 +152,8 @@ export const DEFS: Record<ActionIds, Def> = {
 	},
 	replaySpeed: {
 		name: 'Replay: Change Speed',
-		description: 'The T-bar: Output while a playlist plays, else Rewind. 100 = normal speed.',
+		channel: true,
+		description: 'The T-bar: the playlist while one plays, else Rewind. 100 = normal speed.',
 		options: [
 			dropdown(
 				'mode',
@@ -161,6 +186,7 @@ export const DEFS: Record<ActionIds, Def> = {
 	},
 	replayMark: {
 		name: 'Replay: Mark Functions',
+		channel: true,
 		description:
 			'In-Out marks the duration before the Rewind position; In-Out live the last duration of live; In-Out future starts at the Rewind position and ends the duration later. The clip is made when Settings › Playback says so.',
 		options: [
@@ -179,6 +205,7 @@ export const DEFS: Record<ActionIds, Def> = {
 	},
 	replayEvent: {
 		name: 'Replay: Event Functions',
+		channel: true,
 		options: [
 			dropdown(
 				'action',
@@ -197,8 +224,9 @@ export const DEFS: Record<ActionIds, Def> = {
 	},
 	replaySelect: {
 		name: 'Replay: Select Event',
+		channel: true,
 		description:
-			'Cues the previous / next clip of the playlist and shows its IN in Rewind, ready to adjust. Not the same as Output: Next / Previous.',
+			'Cues the previous / next clip of the playlist and shows its IN in Rewind, ready to adjust. Not the same as Playlist: Next / Previous.',
 		options: [
 			dropdown(
 				'direction',
@@ -213,11 +241,13 @@ export const DEFS: Record<ActionIds, Def> = {
 	},
 	replayAdjust: {
 		name: 'Replay: Set Selected Event In/Out here',
+		channel: true,
 		description: 'Sets the selected clip’s In or Out to the picture Rewind shows now.',
 		options: [point],
 	},
 	replayMove: {
 		name: 'Replay: Move Selected Event In/Out',
+		channel: true,
 		description:
 			'Moves the selected clip’s In or Out earlier (negative) or later (positive), then Rewind goes to the new point, every press.',
 		options: [
@@ -254,7 +284,8 @@ export const DEFS: Record<ActionIds, Def> = {
 	},
 	clipLast: {
 		name: 'Replay: Quick Event (last X milliseconds)',
-		description: 'Of live now, or ending where Rewind is. The clip goes into the target playlist.',
+		channel: true,
+		description: 'Of live now, or ending where Rewind is. The clip goes into the channel’s selected playlist.',
 		options: [
 			dropdown(
 				'from',
@@ -270,6 +301,7 @@ export const DEFS: Record<ActionIds, Def> = {
 	},
 	quickClip: {
 		name: 'Replay: Quick Event (Settings › Playback)',
+		channel: true,
 		options: [
 			dropdown(
 				'id',
@@ -283,8 +315,9 @@ export const DEFS: Record<ActionIds, Def> = {
 		],
 	},
 	outputPlayClips: {
-		name: 'Output: Play Events',
-		description: 'Starts Output on the playlist. Select an event first with Replay: Select Event.',
+		name: 'Playlist: Play Events',
+		channel: true,
+		description: 'Plays on the channel. Select an event first with Replay: Select Event.',
 		options: [
 			dropdown(
 				'scope',
@@ -299,8 +332,9 @@ export const DEFS: Record<ActionIds, Def> = {
 		],
 	},
 	outputControl: {
-		name: 'Output: Playback Control',
-		description: 'Stop returns Output to mirroring Rewind (quits playing).',
+		name: 'Playlist: Playback Control',
+		channel: true,
+		description: 'Stop goes back to where Rewind was (quits playing).',
 		options: [
 			dropdown(
 				'action',
@@ -317,8 +351,9 @@ export const DEFS: Record<ActionIds, Def> = {
 		],
 	},
 	outputExit: {
-		name: 'Output: End of Playlist',
-		description: 'What Output does after the last clip.',
+		name: 'Playlist: End of Playlist',
+		channel: true,
+		description: 'What the channel does after the last clip.',
 		options: [
 			dropdown(
 				'action',
@@ -341,6 +376,23 @@ export const DEFS: Record<ActionIds, Def> = {
 					{ id: 'stop', label: 'Stop' },
 				],
 				'toggle',
+			),
+		],
+	},
+	outputSource: {
+		name: 'Output: Send Channel A or B',
+		description: 'While the output runs this is a cut: it does not restart.',
+		options: [
+			{ id: 'output', type: 'dropdown', label: 'Output', choices: OUTPUT_CHOICES, default: 1 },
+			dropdown(
+				'source',
+				'Channel',
+				[
+					{ id: 'A', label: 'A' },
+					{ id: 'B', label: 'B' },
+					{ id: 'toggle', label: 'Swap A / B' },
+				],
+				'A',
 			),
 		],
 	},
@@ -385,8 +437,18 @@ const onOff = (mode: unknown, on: boolean, start: string, stop: string): string 
 
 /** An action and its options → the API command (docs/API.md) to send. */
 export function apiCall(id: ActionIds, o: Options, state: ReplayState | undefined): ApiCall {
+	const c = commandOf(id, o, state)
+	// Without `channel` a command acts on the controlled one (also buttons made before 0.3.0).
+	const channel = str(o.channel)
+	if (!DEFS[id].channel || !['A', 'B', 'AB'].includes(channel) || c.command === 'markLive') return c
+	return { command: c.command, params: { ...c.params, channel } }
+}
+
+function commandOf(id: ActionIds, o: Options, state: ReplayState | undefined): ApiCall {
 	const call = (command: string, params: Record<string, unknown> = {}): ApiCall => ({ command, params })
 	switch (id) {
+		case 'replayChannels':
+			return call('setMode', { mode: o.mode })
 		case 'replayCamera':
 			return o.mode === 'next'
 				? call('nextCamera')
@@ -433,20 +495,34 @@ export function apiCall(id: ActionIds, o: Options, state: ReplayState | undefine
 		case 'outputExit': {
 			if (o.action !== 'cycle') return call('setEndAction', { action: o.action })
 			const order = EXIT_MODES.map((m) => m.id)
-			const next = order[(order.indexOf(state?.endAction ?? 'exit') + 1) % order.length]
+			const next =
+				order[
+					(order.indexOf(state ? channelOf(state, o.channel === 'AB' ? 'A' : o.channel).endAction : 'exit') + 1) %
+						order.length
+				]
 			return call('setEndAction', { action: next })
 		}
 		case 'outputStream': {
 			const on = state?.outputs.some((x) => x.id === Number(o.output)) ?? false
 			return call(onOff(o.mode, on, 'startOutput', 'stopOutput'), { output: num(o.output) })
 		}
+		case 'outputSource': {
+			const now = state?.outputSources[Number(o.output) - 1] ?? 'A'
+			return call('setOutputSource', {
+				output: num(o.output),
+				source: o.source === 'toggle' ? (now === 'A' ? 'B' : 'A') : o.source,
+			})
+		}
 		case 'recording':
 			return call(onOff(o.mode, state?.recording === true, 'startRecording', 'stopRecording'))
 	}
 }
 
-/** The option fields of an action. */
-export const optionsOf = (id: ActionIds): Field[] => [...(DEFS[id].options ?? [])]
+/** The option fields of an action, the Channel selector included. */
+export const optionsOf = (id: ActionIds): Field[] => [
+	...(DEFS[id].options ?? []),
+	...(DEFS[id].channel ? [CHANNEL] : []),
+]
 
 export function UpdateActions(self: ModuleInstance): void {
 	const defs = {} as CompanionActionDefinitions<ActionsSchema>

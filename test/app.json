@@ -1,42 +1,110 @@
 {
-	"app": "0.12.2",
+	"app": "0.13.0",
 	"commands": {
+		"setMode": {
+			"mode": {
+				"type": "string",
+				"required": true,
+				"choices": ["AB", "A", "B"]
+			}
+		},
 		"selectCamera": {
 			"camera": {
 				"type": "integer",
 				"required": true
+			},
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
 			}
 		},
-		"nextCamera": {},
-		"prevCamera": {},
-		"togglePlay": {},
+		"nextCamera": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"prevCamera": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"togglePlay": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
 		"step": {
 			"frames": {
 				"type": "integer",
 				"required": true
+			},
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
 			}
 		},
 		"seek": {
 			"ms": {
 				"type": "number",
 				"required": true
+			},
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
 			}
 		},
-		"live": {},
+		"live": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
 		"speed": {
 			"percent": {
 				"type": "number",
 				"required": true
+			},
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
 			}
 		},
 		"speedStep": {
 			"percent": {
 				"type": "number",
 				"required": true
+			},
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
 			}
 		},
-		"markIn": {},
-		"markOut": {},
+		"markIn": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"markOut": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
 		"markRange": {
 			"kind": {
 				"type": "string",
@@ -46,17 +114,51 @@
 			"ms": {
 				"type": "number",
 				"required": false
+			},
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
 			}
 		},
-		"clearInOut": {},
-		"gotoIn": {},
-		"gotoOut": {},
-		"createClip": {},
+		"clearInOut": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"gotoIn": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"gotoOut": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"createClip": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
 		"adjustPoint": {
 			"point": {
 				"type": "string",
 				"required": true,
 				"choices": ["in", "out"]
+			},
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
 			}
 		},
 		"nudgePoint": {
@@ -78,6 +180,11 @@
 				"type": "string",
 				"required": false,
 				"choices": ["auto", "clip", "points"]
+			},
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
 			}
 		},
 		"nudgeStep": {
@@ -89,10 +196,27 @@
 			"steps": {
 				"type": "integer",
 				"required": true
+			},
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
 			}
 		},
-		"selectPrevClip": {},
-		"selectNextClip": {},
+		"selectPrevClip": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"selectNextClip": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
 		"clipLast": {
 			"from": {
 				"type": "string",
@@ -102,6 +226,11 @@
 			"ms": {
 				"type": "number",
 				"required": true
+			},
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
 			}
 		},
 		"quickClip": {
@@ -109,17 +238,45 @@
 				"type": "string",
 				"required": true,
 				"choices": ["quickLive1", "quickLive2", "quickLive3", "quickRewind1", "quickRewind2", "quickRewind3"]
+			},
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
 			}
 		},
 		"markLive": {},
-		"markHere": {},
-		"nextTargetPlaylist": {},
-		"outputPlay": {},
+		"markHere": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"nextTargetPlaylist": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"outputPlay": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
 		"playClips": {
 			"scope": {
 				"type": "string",
 				"required": true,
 				"choices": ["all", "selected", "fromSelected"]
+			},
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
 			}
 		},
 		"setEndAction": {
@@ -127,12 +284,41 @@
 				"type": "string",
 				"required": true,
 				"choices": ["loop", "hold", "exit"]
+			},
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
 			}
 		},
-		"outputPause": {},
-		"outputStop": {},
-		"nextClip": {},
-		"prevClip": {},
+		"outputPause": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"outputStop": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"nextClip": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
+		"prevClip": {
+			"channel": {
+				"type": "string",
+				"required": false,
+				"choices": ["A", "B", "AB"]
+			}
+		},
 		"startOutput": {
 			"output": {
 				"type": "integer",
@@ -151,52 +337,85 @@
 				"required": true
 			}
 		},
+		"setOutputSource": {
+			"output": {
+				"type": "integer",
+				"required": true
+			},
+			"source": {
+				"type": "string",
+				"required": true,
+				"choices": ["A", "B"]
+			}
+		},
 		"startRecording": {},
 		"stopRecording": {}
 	},
 	"state": {
-		"clip": {
+		"a": {
 			"camera": 1,
-			"count": 1,
-			"durationMs": 5000,
-			"id": "id",
-			"in": 1000000000000,
-			"inTimecode": "00:00:00:00",
-			"index": 1,
-			"name": "Input 1 · 00:00:00",
-			"out": 1000000000000,
-			"outTimecode": "00:00:00:00",
-			"playlist": "Playlist 1"
-		},
-		"endAction": "exit",
-		"inOut": {
-			"in": null,
-			"inTimecode": null,
-			"out": null,
-			"outTimecode": null
-		},
-		"output": {
-			"clip": 0,
-			"clipRemainingMs": null,
-			"clips": 0,
-			"mode": "mirror",
-			"paused": false,
-			"playlistRemainingMs": null,
-			"speed": 1
-		},
-		"outputs": [],
-		"recording": false,
-		"rewind": {
-			"camera": 1,
+			"clip": {
+				"camera": 1,
+				"count": 1,
+				"durationMs": 5000,
+				"id": "id",
+				"in": 1000000000000,
+				"inTimecode": "00:00:00:00",
+				"index": 1,
+				"name": "Input 1 · 00:00:00",
+				"out": 1000000000000,
+				"outTimecode": "00:00:00:00",
+				"playlist": "Playlist 1"
+			},
+			"endAction": "exit",
+			"inOut": {
+				"in": null,
+				"inTimecode": null,
+				"out": null,
+				"outTimecode": null
+			},
 			"live": false,
 			"playing": false,
-			"speed": 1
+			"playlist": null,
+			"speed": 1,
+			"tally": 1,
+			"targetPlaylist": "Playlist 1",
+			"timecode": "00:00:00:00"
 		},
-		"tally": {
-			"output": 1,
-			"rewind": 1
+		"b": {
+			"camera": 1,
+			"clip": {
+				"camera": 1,
+				"count": 1,
+				"durationMs": 5000,
+				"id": "id",
+				"in": 1000000000000,
+				"inTimecode": "00:00:00:00",
+				"index": 1,
+				"name": "Input 1 · 00:00:00",
+				"out": 1000000000000,
+				"outTimecode": "00:00:00:00",
+				"playlist": "Playlist 1"
+			},
+			"endAction": "exit",
+			"inOut": {
+				"in": null,
+				"inTimecode": null,
+				"out": null,
+				"outTimecode": null
+			},
+			"live": false,
+			"playing": false,
+			"playlist": null,
+			"speed": 1,
+			"tally": 1,
+			"targetPlaylist": "Playlist 1",
+			"timecode": "00:00:00:00"
 		},
-		"targetPlaylist": "Playlist 1",
-		"timecode": "00:00:00:00"
+		"mode": "AB",
+		"outputSources": ["A", "A", "A", "A"],
+		"outputs": [],
+		"recording": false,
+		"selected": "A"
 	}
 }

@@ -1,18 +1,25 @@
-import type { CompanionFeedbackDefinitions, CompanionOptionValues } from '@companion-module/base'
+import type {
+	CompanionFeedbackDefinitions,
+	CompanionInputFieldDropdown,
+	CompanionOptionValues,
+} from '@companion-module/base'
 import type ModuleInstance from './main.js'
+import { channelOf, type ChannelState } from './api.js'
 
 export type FeedbacksSchema = {
 	recording: { type: 'boolean'; options: CompanionOptionValues }
-	rewindPlaying: { type: 'boolean'; options: CompanionOptionValues }
-	rewindLive: { type: 'boolean'; options: CompanionOptionValues }
-	camera: { type: 'boolean'; options: { camera: number } }
-	speed: { type: 'boolean'; options: { percent: number } }
-	hasIn: { type: 'boolean'; options: CompanionOptionValues }
-	hasOut: { type: 'boolean'; options: CompanionOptionValues }
-	clipSelected: { type: 'boolean'; options: CompanionOptionValues }
-	outputPlaying: { type: 'boolean'; options: CompanionOptionValues }
-	endAction: { type: 'boolean'; options: { action: string } }
-	outputPaused: { type: 'boolean'; options: CompanionOptionValues }
+	mode: { type: 'boolean'; options: { mode: string } }
+	outputSource: { type: 'boolean'; options: { output: number; source: string } }
+	rewindPlaying: { type: 'boolean'; options: { channel: string } }
+	rewindLive: { type: 'boolean'; options: { channel: string } }
+	camera: { type: 'boolean'; options: { camera: number; channel: string } }
+	speed: { type: 'boolean'; options: { percent: number; channel: string } }
+	hasIn: { type: 'boolean'; options: { channel: string } }
+	hasOut: { type: 'boolean'; options: { channel: string } }
+	clipSelected: { type: 'boolean'; options: { channel: string } }
+	outputPlaying: { type: 'boolean'; options: { channel: string } }
+	endAction: { type: 'boolean'; options: { action: string; channel: string } }
+	outputPaused: { type: 'boolean'; options: { channel: string } }
 	outputState: { type: 'boolean'; options: { output: number; state: string } }
 }
 
@@ -24,12 +31,32 @@ const BLUE = 0x1f5fbf
 export const CAMERA_CHOICES = Array.from({ length: 10 }, (_, i) => ({ id: i + 1, label: `Camera ${i + 1}` }))
 export const OUTPUT_CHOICES = Array.from({ length: 4 }, (_, i) => ({ id: i + 1, label: `Output ${i + 1}` }))
 
+export const MODE_CHOICES = [
+	{ id: 'AB', label: 'A|B (both as one)' },
+	{ id: 'A', label: 'A' },
+	{ id: 'B', label: 'B' },
+]
+
+const channel: { id: 'channel' } & Omit<CompanionInputFieldDropdown, 'id'> = {
+	id: 'channel',
+	type: 'dropdown',
+	label: 'Channel',
+	choices: [
+		{ id: 'selected', label: 'The controlled one' },
+		{ id: 'A', label: 'A' },
+		{ id: 'B', label: 'B' },
+	],
+	default: 'selected',
+}
+
 export function UpdateFeedbacks(self: ModuleInstance): void {
 	self.setFeedbackDefinitions(FeedbackDefinitions(self))
 }
 
 /** Without a connection every feedback is off: nothing is known then. */
 export function FeedbackDefinitions(self: ModuleInstance): CompanionFeedbackDefinitions<FeedbacksSchema> {
+	/** The channel a feedback looks at (the controlled one when none is set). */
+	const on = (o: { channel?: unknown }): ChannelState | undefined => self.state && channelOf(self.state, o.channel)
 	return {
 		recording: {
 			type: 'boolean',
@@ -38,78 +65,113 @@ export function FeedbackDefinitions(self: ModuleInstance): CompanionFeedbackDefi
 			defaultStyle: { bgcolor: RED, color: 0xffffff },
 			callback: () => self.state?.recording === true,
 		},
+		mode: {
+			type: 'boolean',
+			name: 'Controlled: A|B, A or B',
+			options: [{ id: 'mode', type: 'dropdown', label: 'Control', choices: MODE_CHOICES, default: 'AB' }],
+			defaultStyle: { bgcolor: BLUE, color: 0xffffff },
+			callback: (f) => self.state?.mode === f.options.mode,
+		},
+		outputSource: {
+			type: 'boolean',
+			name: 'Output (1-4) sends channel',
+			options: [
+				{ id: 'output', type: 'dropdown', label: 'Output', choices: OUTPUT_CHOICES, default: 1 },
+				{
+					id: 'source',
+					type: 'dropdown',
+					label: 'Channel',
+					choices: [
+						{ id: 'A', label: 'A' },
+						{ id: 'B', label: 'B' },
+					],
+					default: 'A',
+				},
+			],
+			defaultStyle: { bgcolor: BLUE, color: 0xffffff },
+			callback: (f) => self.state?.outputSources[Number(f.options.output) - 1] === f.options.source,
+		},
 		rewindPlaying: {
 			type: 'boolean',
 			name: 'Rewind is playing',
-			options: [],
+			options: [channel],
 			defaultStyle: { bgcolor: GREEN, color: 0xffffff },
-			callback: () => self.state?.rewind.playing === true,
+			callback: (f) => on(f.options)?.playing === true,
 		},
 		rewindLive: {
 			type: 'boolean',
 			name: 'Rewind is live',
-			options: [],
+			options: [channel],
 			defaultStyle: { bgcolor: RED, color: 0xffffff },
-			callback: () => self.state?.rewind.live === true,
+			callback: (f) => on(f.options)?.live === true,
 		},
 		camera: {
 			type: 'boolean',
 			name: 'Rewind shows camera',
-			options: [{ id: 'camera', type: 'dropdown', label: 'Camera', choices: CAMERA_CHOICES, default: 1 }],
+			options: [{ id: 'camera', type: 'dropdown', label: 'Camera', choices: CAMERA_CHOICES, default: 1 }, channel],
 			defaultStyle: { bgcolor: BLUE, color: 0xffffff },
-			callback: (f) => self.state?.rewind.camera === Number(f.options.camera),
+			callback: (f) => on(f.options)?.camera === Number(f.options.camera),
 		},
 		speed: {
 			type: 'boolean',
 			name: 'Speed is (percent)',
-			description: 'The speed Output plays at while a playlist plays, else the Rewind speed.',
-			options: [{ id: 'percent', type: 'number', label: 'Percent', min: 0, max: 200, default: 100, asInteger: true }],
+			description: 'The playlist’s speed while one plays, else the Rewind speed.',
+			options: [
+				{ id: 'percent', type: 'number', label: 'Percent', min: 0, max: 200, default: 100, asInteger: true },
+				channel,
+			],
 			defaultStyle: { bgcolor: BLUE, color: 0xffffff },
 			callback: (f) => {
-				const s = self.state
-				if (!s) return false
-				const speed = s.output && s.output.mode === 'playlist' ? s.output.speed : s.rewind.speed
+				const c = on(f.options)
+				if (!c) return false
+				const speed = c.playlist?.mode === 'playlist' ? c.playlist.speed : c.speed
 				return Math.round(speed * 100) === Number(f.options.percent)
 			},
 		},
 		hasIn: {
 			type: 'boolean',
 			name: 'An IN point is set',
-			options: [],
+			options: [channel],
 			defaultStyle: { bgcolor: AMBER, color: 0x000000 },
-			callback: () => self.state?.inOut.in != null,
+			callback: (f) => on(f.options)?.inOut.in != null,
 		},
 		hasOut: {
 			type: 'boolean',
 			name: 'An OUT point is set',
-			options: [],
+			options: [channel],
 			defaultStyle: { bgcolor: AMBER, color: 0x000000 },
-			callback: () => self.state?.inOut.out != null,
+			callback: (f) => on(f.options)?.inOut.out != null,
 		},
 		clipSelected: {
 			type: 'boolean',
 			name: 'A clip is selected',
-			options: [],
+			options: [channel],
 			defaultStyle: { bgcolor: BLUE, color: 0xffffff },
-			callback: () => self.state?.clip != null,
+			callback: (f) => on(f.options)?.clip != null,
 		},
 		outputPlaying: {
 			type: 'boolean',
-			name: 'Output is playing a playlist',
-			options: [],
+			name: 'A playlist is playing',
+			options: [channel],
 			defaultStyle: { bgcolor: GREEN, color: 0xffffff },
-			callback: () => self.state?.output?.mode === 'playlist' && !self.state.output.paused,
+			callback: (f) => {
+				const p = on(f.options)?.playlist
+				return p?.mode === 'playlist' && !p.paused
+			},
 		},
 		outputPaused: {
 			type: 'boolean',
-			name: 'Output is paused',
-			options: [],
+			name: 'The playlist is paused',
+			options: [channel],
 			defaultStyle: { bgcolor: AMBER, color: 0x000000 },
-			callback: () => self.state?.output?.mode === 'playlist' && self.state.output.paused,
+			callback: (f) => {
+				const p = on(f.options)?.playlist
+				return p?.mode === 'playlist' && p.paused
+			},
 		},
 		endAction: {
 			type: 'boolean',
-			name: 'Output: end of playlist is (Loop / Hold / Exit)',
+			name: 'End of playlist is (Loop / Hold / Exit)',
 			options: [
 				{
 					id: 'action',
@@ -122,9 +184,10 @@ export function FeedbackDefinitions(self: ModuleInstance): CompanionFeedbackDefi
 					],
 					default: 'loop',
 				},
+				channel,
 			],
 			defaultStyle: { bgcolor: BLUE, color: 0xffffff },
-			callback: (f) => self.state?.endAction === f.options.action,
+			callback: (f) => on(f.options)?.endAction === f.options.action,
 		},
 		outputState: {
 			type: 'boolean',

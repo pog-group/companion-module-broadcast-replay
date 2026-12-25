@@ -1,81 +1,116 @@
-import type { ReplayState } from './api.js'
+import type { ChannelState, ReplayState } from './api.js'
+import { channelOf } from './api.js'
 import type ModuleInstance from './main.js'
 
-const VARIABLES = {
+/** Of a channel: `<name>` for the controlled one, `a_<name>` and `b_<name>` for A and B. */
+const CHANNEL_VARIABLES = {
 	timecode: 'Rewind timecode',
-	camera: 'Camera shown in Rewind (1-10)',
+	camera: 'camera of Rewind (1-10)',
 	rewind_state: 'Rewind: live, playing or paused',
-	speed: 'Speed in percent (Output while a playlist plays, else Rewind)',
-	recording: 'REC: on or off',
-	in_timecode: 'Pending IN timecode',
-	out_timecode: 'Pending OUT timecode',
-	clip_name: 'Selected clip: name',
-	clip_index: 'Selected clip: number in its playlist',
-	clip_count: 'Number of clips in its playlist',
-	clip_camera: 'Selected clip: camera',
-	clip_in: 'Selected clip: IN timecode',
-	clip_out: 'Selected clip: OUT timecode',
-	clip_duration: 'Selected clip: duration in seconds',
-	target_playlist: 'Playlist new clips go to',
-	output_mode: 'Output: mirror, playlist or hold',
-	end_action: 'Output: after the last clip, LOOP, HOLD or EXIT',
-	output_clip: 'Output: clip on air',
-	output_clips: 'Output: clips in the queue',
-	output_speed: 'Output: speed in percent',
-	output_clip_remaining: 'Output: seconds left of the clip',
-	tally: 'Output: camera on air (the clip’s during a playlist)',
-	output_1_state: 'Output 1: off, connecting, live or error',
-	output_2_state: 'Output 2: off, connecting, live or error',
-	output_3_state: 'Output 3: off, connecting, live or error',
-	output_4_state: 'Output 4: off, connecting, live or error',
+	speed: 'speed in percent (the playlist while one plays, else Rewind)',
+	in_timecode: 'pending IN timecode',
+	out_timecode: 'pending OUT timecode',
+	clip_name: 'selected clip: name',
+	clip_index: 'selected clip: number in its playlist',
+	clip_count: 'number of clips in its playlist',
+	clip_camera: 'selected clip: camera',
+	clip_in: 'selected clip: IN timecode',
+	clip_out: 'selected clip: OUT timecode',
+	clip_duration: 'selected clip: duration in seconds',
+	target_playlist: 'selected playlist (Play starts it, new clips go to it)',
+	output_mode: 'mirror (a camera), playlist or hold',
+	end_action: 'after the last clip, LOOP, HOLD or EXIT',
+	output_clip: 'playlist: clip on air',
+	output_clips: 'playlist: clips in the queue',
+	output_speed: 'playlist: speed in percent',
+	output_clip_remaining: 'playlist: seconds left of the clip',
+	tally: 'camera on air (the clip’s during a playlist)',
 }
 
-export type VariablesSchema = Record<keyof typeof VARIABLES, string>
+type ChannelVariable = keyof typeof CHANNEL_VARIABLES
+type OutputNumber = 1 | 2 | 3 | 4
 
-const each = <T>(value: (label: string) => T): Record<keyof VariablesSchema, T> =>
-	Object.fromEntries(Object.entries(VARIABLES).map(([k, label]) => [k, value(label)])) as Record<
-		keyof VariablesSchema,
-		T
-	>
+export type VariablesSchema = Record<
+	| ChannelVariable
+	| `${'a' | 'b'}_${ChannelVariable}`
+	| 'mode'
+	| 'recording'
+	| `output_${OutputNumber}_state`
+	| `output_${OutputNumber}_source`,
+	string
+>
+
+const NAMES = Object.keys(CHANNEL_VARIABLES) as ChannelVariable[]
+const OUTPUTS: OutputNumber[] = [1, 2, 3, 4]
 
 export function UpdateVariableDefinitions(self: ModuleInstance): void {
-	self.setVariableDefinitions(each((name) => ({ name })))
+	self.setVariableDefinitions(definitions())
+}
+
+function definitions(): Record<keyof VariablesSchema, { name: string }> {
+	const defs = {
+		mode: { name: 'What is controlled: A|B, A or B' },
+		recording: { name: 'REC: on or off' },
+	} as Record<keyof VariablesSchema, { name: string }>
+	for (const k of NAMES) {
+		defs[k] = { name: `Controlled channel: ${CHANNEL_VARIABLES[k]}` }
+		defs[`a_${k}`] = { name: `A: ${CHANNEL_VARIABLES[k]}` }
+		defs[`b_${k}`] = { name: `B: ${CHANNEL_VARIABLES[k]}` }
+	}
+	for (const n of OUTPUTS) {
+		defs[`output_${n}_state`] = { name: `Output ${n}: off, connecting, live or error` }
+		defs[`output_${n}_source`] = { name: `Output ${n}: the channel it sends, A or B` }
+	}
+	return defs
 }
 
 const seconds = (ms: number | null | undefined): string => (ms == null ? '' : (Math.max(0, ms) / 1000).toFixed(1))
 const percent = (speed: number): string => String(Math.round(speed * 100))
 
-/** Every variable; all empty without a connection, so that nothing old is shown as current. */
-export function VariableValues(s: ReplayState | undefined): VariablesSchema {
-	if (!s) return each(() => '')
-	const state = (id: number): string => s.outputs.find((o) => o.id === id)?.state ?? 'off'
-	const onAir = s.output?.mode === 'playlist' ? s.output : null
+function channelValues(c: ChannelState): Record<ChannelVariable, string> {
+	const p = c.playlist
+	const onAir = p?.mode === 'playlist' ? p : null
 	return {
-		timecode: s.timecode,
-		camera: String(s.rewind.camera),
-		rewind_state: s.rewind.live ? 'live' : s.rewind.playing ? 'playing' : 'paused',
-		speed: percent(onAir ? onAir.speed : s.rewind.speed),
-		recording: s.recording ? 'on' : 'off',
-		in_timecode: s.inOut.inTimecode ?? '',
-		out_timecode: s.inOut.outTimecode ?? '',
-		clip_name: s.clip?.name ?? '',
-		clip_index: s.clip ? String(s.clip.index) : '',
-		clip_count: s.clip ? String(s.clip.count) : '',
-		clip_camera: s.clip ? String(s.clip.camera) : '',
-		clip_in: s.clip?.inTimecode ?? '',
-		clip_out: s.clip?.outTimecode ?? '',
-		clip_duration: s.clip ? seconds(s.clip.durationMs) : '',
-		target_playlist: s.targetPlaylist ?? '',
-		output_mode: s.output?.mode ?? 'mirror',
-		end_action: s.endAction.toUpperCase(),
+		timecode: c.timecode,
+		camera: String(c.camera),
+		rewind_state: c.live ? 'live' : c.playing ? 'playing' : 'paused',
+		speed: percent(onAir ? onAir.speed : c.speed),
+		in_timecode: c.inOut.inTimecode ?? '',
+		out_timecode: c.inOut.outTimecode ?? '',
+		clip_name: c.clip?.name ?? '',
+		clip_index: c.clip ? String(c.clip.index) : '',
+		clip_count: c.clip ? String(c.clip.count) : '',
+		clip_camera: c.clip ? String(c.clip.camera) : '',
+		clip_in: c.clip?.inTimecode ?? '',
+		clip_out: c.clip?.outTimecode ?? '',
+		clip_duration: c.clip ? seconds(c.clip.durationMs) : '',
+		target_playlist: c.targetPlaylist ?? '',
+		output_mode: p?.mode ?? 'mirror',
+		end_action: c.endAction.toUpperCase(),
 		output_clip: onAir ? String(onAir.clip) : '',
 		output_clips: onAir ? String(onAir.clips) : '',
-		output_speed: s.output ? percent(s.output.speed) : '',
-		output_clip_remaining: seconds(s.output?.clipRemainingMs),
-		tally: String(s.tally.output),
-		output_1_state: state(1),
-		output_2_state: state(2),
-		output_3_state: state(3),
-		output_4_state: state(4),
+		output_speed: p ? percent(p.speed) : '',
+		output_clip_remaining: seconds(p?.clipRemainingMs),
+		tally: String(c.tally),
 	}
+}
+
+/** Every variable; all empty without a connection, so that nothing old is shown as current. */
+export function VariableValues(s: ReplayState | undefined): VariablesSchema {
+	if (!s) return Object.fromEntries(Object.keys(definitions()).map((k) => [k, ''])) as VariablesSchema
+	const [a, b] = [channelValues(s.a), channelValues(s.b)]
+	const values = {
+		...channelValues(channelOf(s)),
+		mode: s.mode === 'AB' ? 'A|B' : s.mode,
+		recording: s.recording ? 'on' : 'off',
+	} as VariablesSchema
+	for (const k of NAMES) {
+		values[`a_${k}`] = a[k]
+		values[`b_${k}`] = b[k]
+	}
+	for (const n of OUTPUTS) {
+		values[`output_${n}_state`] = s.outputs.find((o) => o.id === n)?.state ?? 'off'
+		values[`output_${n}_source`] = s.outputSources[n - 1] ?? ''
+	}
+	return values
 }
