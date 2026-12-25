@@ -1,5 +1,5 @@
 {
-	"app": "0.16.0",
+	"app": "0.16.1",
 	"commands": {
 		"setMode": {
 			"mode": {
