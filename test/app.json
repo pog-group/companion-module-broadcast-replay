@@ -407,6 +407,11 @@
 			"playing": false,
 			"playlist": null,
 			"speed": 1,
+			"tagClip": {
+				"id": "id",
+				"name": "Input 1 · 00:00:00",
+				"tags": ["Goal"]
+			},
 			"tally": 1,
 			"targetPlaylist": "Playlist 1",
 			"timecode": "00:00:00:00"
@@ -439,6 +444,11 @@
 			"playing": false,
 			"playlist": null,
 			"speed": 1,
+			"tagClip": {
+				"id": "id",
+				"name": "Input 1 · 00:00:00",
+				"tags": ["Goal"]
+			},
 			"tally": 1,
 			"targetPlaylist": "Playlist 1",
 			"timecode": "00:00:00:00"

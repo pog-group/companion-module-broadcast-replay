@@ -185,12 +185,14 @@ export function FeedbackDefinitions(self: ModuleInstance): CompanionFeedbackDefi
 		},
 		clipTagged: {
 			type: 'boolean',
-			name: 'The selected clip has the tag',
+			name: 'The clip has the tag (the one made last, or the selected one)',
 			options: [...TAG_FIELDS, channel],
 			defaultStyle: { bgcolor: GREEN, color: 0xffffff },
 			callback: (f) => {
 				const tag = tagName(self.state, f.options.by, f.options.number, f.options.tag)
-				return tag !== '' && (on(f.options)?.clip?.tags ?? []).some((t) => sameTag(t, tag))
+				const c = on(f.options)
+				const clip = c?.tagClip === undefined ? c?.clip : c.tagClip
+				return tag !== '' && (clip?.tags ?? []).some((t) => sameTag(t, tag))
 			},
 		},
 		outputPlaying: {
