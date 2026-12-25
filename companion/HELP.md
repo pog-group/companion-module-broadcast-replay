@@ -28,7 +28,7 @@ Each action has a selector, in the style of vMix's Replay functions:
 - **Replay: Move Selected Event In/Out**: Move In Point / Move Out Point, a value and a unit (frames or milliseconds). **Replay: Set Selected Event In/Out here** sets the point to the picture Rewind shows.
 - **Replay: Select Event** (previous / next) cues a clip and shows its In in Rewind. Not the same as **Playlist: Playback Control** › Next / Previous event, which steps the playlist on air.
 - **Replay: Select Camera**, **Transport** (play / pause, live, step frames, jump ms), **Event Functions**, **Quick Event**.
-- **Replay: Tag Event**: puts a tag on the event made last, or on the selected one once another has been selected, or takes it off. By its number in the project’s list (Settings › Project › Clip tags) or by its name; a new name joins the list. The feedback **The selected clip has the tag** lights the button.
+- **Replay: Tag Event**: puts a tag on the event made last, or on the selected one once another has been selected, or takes it off. By its number in the project’s list (Settings › Project › Clip tags) or by its name; a new name joins the list. The feedback **The clip has the tag** lights the button when that same event has it.
 - **Playlist: Play Events**: all playlists, the selected event only, or the selected event and everything below it.
 - **Playlist: Playback Control**: play, pause / resume, stop (quit playing, back to where Rewind was), next / previous event.
 - **Playlist: End of Playlist**: Loop, Hold, Exit, or cycle through them (the feedback and the `end_action` variable show the current one).
